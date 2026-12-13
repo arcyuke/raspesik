@@ -2,7 +2,7 @@
 <html lang="ru"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#101523"><meta name="mobile-web-app-capable" content="yes">
-<title>СДВИГ • Район 07</title>
+<title>СДВИГ 07 • Южное кольцо</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%2311202a'/%3E%3Cpath d='M9 10L32 20L55 10V24L32 34L9 24Z' fill='white'/%3E%3Cpath d='M9 31L32 41L55 31V45L32 55L9 45Z' fill='%23ffac29'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="game.css"></head>
 <body>
@@ -17,6 +17,9 @@
 <symbol id="hpI" viewBox="0 0 24 24"><path d="M8 2h8v6h6v8h-6v6H8v-6H2V8h6z" fill="currentColor"/></symbol>
 <symbol id="rankI" viewBox="0 0 36 40"><path d="M18 1 34 9v20l-16 9L2 29V9z" fill="#121d28" stroke="currentColor" stroke-width="1.7"/><path d="m8 12 10 5 10-5v5l-10 5-10-5z" fill="#fff"/><path d="m8 20 10 5 10-5v5l-10 5-10-5z" fill="currentColor"/></symbol>
 <symbol id="burstI" viewBox="0 0 32 32"><path d="m16 2 2 9 11-6-5 10 6 3-8 2 3 10-9-6-7 5 1-8-8-1 6-6-4-7 10 4Z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><circle cx="16" cy="17" r="3" fill="currentColor"/></symbol>
+<symbol id="eyeI" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2.35"><path d="M2 16q14-19 28 0-14 19-28 0Z"/><circle cx="16" cy="16" r="4.3"/></g></symbol>
+<symbol id="autoI" viewBox="0 0 32 26"><g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"><path d="M3 19V12l3-2 3-7h14l3 7 3 2v7h-3v4h-3v-4H9v4H6v-4Zm3-9h20M6 14l5 1m10 0 5-1"/></g></symbol>
+<symbol id="jobI" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><path d="m3 5 2 2 3-4m-5 9 2 2 3-4m-5 9 2 2 3-4M11 5h10M11 12h10M11 19h10"/></g></symbol>
 </defs></svg>
 <div id="frame">
  <div id="intro"><strong>СДВИГ <span>07</span></strong><div id="track"><div id="load"></div></div><div id="status">ЗАГРУЗКА РАЙОНА</div><button id="retry" hidden>Обновить</button></div>
@@ -27,7 +30,7 @@
   <button id="radar" aria-label="Карта района"><canvas id="map" width="360" height="360"></canvas><span class="north">N</span><strong id="road">Проспект Мира</strong></button>
   <div id="task"><div class="label"><i class="bars"></i><b id="taskTitle">Первый импульс</b></div><div id="taskHint"></div></div>
   <button id="netBtn" aria-label="Сеть, играть с друзьями"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="3.5"/><path d="M1 21v-2a7 6 0 0 1 14 0v2M14 5a3.5 3.5 0 0 1 0 7m3 2q6 1 5 7"/></svg><b id="netLabel">Сеть</b></button>
-  <div id="wanted"></div>
+  <button id="jobsBtn"><svg><use href="#jobI"/></svg>Задания</button><div id="wanted"></div>
   <div id="top">
    <button id="rank" aria-label="Навыки"><svg><use href="#rankI"/></svg><span><b id="level">УР. 1</b><span id="xp"></span><i><em id="experience"></em></i></span></button>
    <button class="tool" id="full" aria-label="Полный экран"><svg><use href="#fullI"/></svg></button>
@@ -38,11 +41,20 @@
   <div id="move" class="stick" role="application" aria-label="Левый стик движения">
    <svg class="sprint"><use href="#runI"/></svg><div class="ticks"></div><div class="knob"></div><small>W A S D</small>
   </div>
-  <div id="look" class="stick" role="button" aria-label="Осмотреться или выполнить действие" tabindex="0">
-   <div class="ticks"></div><div class="knob"><svg><use id="actIcon" href="#touchI"/></svg></div><small>E</small>
+  <div id="look" class="stick" role="application" aria-label="Правый стик обзора">
+   <div class="ticks"></div><div class="knob"><svg><use id="actIcon" href="#eyeI"/></svg></div><small>ОБЗОР</small>
   </div>
   <button id="fire" aria-label="Импульсный пистолет"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.6"><circle cx="20" cy="20" r="13"/><path d="M20 2v10m0 16v10M2 20h10m16 0h10"/><circle cx="20" cy="20" r="2" fill="currentColor"/></svg><small>F</small></button>
   <button id="jump" aria-label="Прыжок и паркур"><svg><use href="#jumpI"/></svg><small>ПРОБЕЛ</small></button>
+  <div id="cross" hidden></div>
+  <button class="action" id="ride" aria-label="Сесть в машину или выйти" hidden><svg><use href="#autoI"/></svg><span id="rideText">Сесть</span></button>
+  <button class="action" id="use" aria-label="Действие" hidden><svg><use href="#touchI"/></svg><span id="useText">Действие</span></button>
+  <div id="motoring">
+   <button id="gas" class="pedal" aria-label="Газ"><i></i>ГАЗ</button>
+   <button id="brake" class="pedal" aria-label="Тормоз и задний ход"><i></i>ТОРМОЗ</button>
+   <button id="drift" class="action" aria-label="Ручной тормоз"><b>Ⓟ</b>Ручник</button>
+   <div id="dial"><div><b id="speed">0</b><span>км/ч</span><strong id="gear">N</strong></div><div class="state"><span id="chaseText">Отрыв</span><span id="life">100 %</span></div><div class="meter"><i id="escape"></i></div></div>
+  </div>
   <div id="callout"><span id="callText"></span><i id="progress"></i></div>
   <section id="vitals">
    <div class="bar" id="hpBar"><svg><use href="#hpI"/></svg><span><i id="health"></i></span><b id="hp">100</b></div>
@@ -53,8 +65,11 @@
  <button id="skip" hidden>Пропустить »</button>
  <section id="overlay" hidden>
   <div id="panel">
-   <header><h1>СДВИГ <em>07</em></h1><nav><button data-tab="skills">Герой</button><button data-tab="world">Карта</button><button data-tab="network">Сеть</button><button data-tab="config">Настройки</button></nav>
+   <header><h1>СДВИГ <em>07</em></h1><nav><button data-tab="jobs">Задания</button><button data-tab="skills">Герой</button><button data-tab="world">Карта</button><button data-tab="network">Сеть</button><button data-tab="config">Настройки</button></nav>
     <button id="close" aria-label="Продолжить игру">×</button></header>
+   <div id="jobs" class="page" hidden>
+    <div class="jobsTop"><h2>Южное кольцо</h2><button id="story">К сюжету</button></div><div id="jobList"></div>
+   </div>
    <div id="skills" class="page">
     <div class="profile"><h2 id="stats"></h2><p id="statLine"></p><h3 id="unspent"></h3></div>
     <div class="skill"><div><strong>Спринт</strong><p>Быстрее бег на пределе</p></div><i></i><button data-skill="0" aria-label="Улучшить спринт">+</button></div>
@@ -63,8 +78,8 @@
    </div>
    <div id="world" class="page" hidden>
     <canvas id="district" width="800" height="800" aria-label="Карта с выбором цели"></canvas>
-    <div><h2>Район 07</h2><p class="legend"><i></i>Машины <b id="carCount"></b></p><p class="legend gold"><i></i>Жетоны <b id="tagCount"></b></p>
-    <p>Коснись цели на карте. Бирюзовые точки — входы, красные — патруль, синие — друзья.</p><button id="auto">К заданию</button></div>
+    <div><h2>Район 07</h2><p class="legend"><i></i>Свободные машины <b id="carCount"></b></p><p class="legend gold"><i></i>Жетоны <b id="tagCount"></b></p>
+    <p>Коснись карты для метки. Бирюзовые точки — входы, красные — патруль, синие — друзья.</p><button id="auto">К заданию</button></div>
    </div>
    <div id="network" class="page" hidden>
     <div id="netHome">
@@ -105,10 +120,14 @@
     <p id="renderMode"></p><p id="offline"></p>
     <button id="follow">Камера следует за героем</button>
     <h3>Управление</h3>
-    <p>Левый стик задаёт темп и поворачивает героя вместе с камерой. Отклони до края, чтобы бежать. Правый стик вращает камеру. Коснись центра рядом с машиной, чтобы поставить импульс. Повторное нажатие вызовет взрыв.</p>
-    <p>Нажми или удерживай прицел для выстрелов по патрулю. Ближайшая цель в поле зрения подсветится. Касание правого стика у двери открывает её. На уровне 3 появится заказ на Барона.</p>
-    <p>На бегу герой перепрыгнет барьер. Нажми прыжок у ящика, контейнера или машины, чтобы забраться наверх. На контейнерах спрятаны жетоны.</p>
-    <p><b>WASD</b> — движение, <b>Shift</b> — бег, <b>F</b> — выстрел, <b>E</b> — действие, <b>Пробел</b> — паркур. Тяни мышью или нажимай стрелки для обзора. <b>M</b> — карта, <b>Esc</b> — пауза.</p>
+    <label class="calibrate">Скорость камеры<input id="sensitivity" type="range" min="35" max="190" step="5"><b id="sensitivityValue"></b></label>
+    <label class="calibrate">Мёртвая зона стиков<input id="dead" type="range" min="4" max="30" step="1"><b id="deadValue"></b></label>
+    <p>Левый стик управляет шагом и бегом. Его можно тянуть из любой свободной точки внизу слева. Для обзора веди пальцем по экрану или используй правый стик.</p>
+    <p>Рядом с машиной появятся две кнопки. «Сесть» откроет режим вождения. «Заряд» запустит игровой импульс. Для прыжка у препятствия нажми на фигурку бегуна.</p>
+    <p>За рулём отклоняй левый стик в стороны. Удерживай газ для разгона, тормоз для остановки и заднего хода. Чтобы выйти, замедлись. Показатель отрыва заполнится после потери контакта с патрулём.</p>
+    <p>Удерживай прицел для стрельбы. На ходу веди пальцем по кнопке для смены направления. Подсветка показывает цель в поле зрения.</p>
+    <p>Выбирай задания с первого уровня. На уровне 3 появится заказ на Барона.</p>
+    <p><b>WASD</b> — движение и вождение, <b>Shift</b> — бег, <b>G</b> — сесть или выйти, <b>F</b> — стрельба, <b>E</b> — действие, <b>Пробел</b> — паркур или ручник. Тяни мышью или нажимай стрелки для обзора. <b>J</b> — задания, <b>M</b> — карта, <b>Esc</b> — пауза.</p>
     <button id="restart">Начать заново</button>
    </div>
    <div id="confirm" class="page" hidden><h2>Сбросить прогресс?</h2><p>Машины вернутся на улицы, уровень и навыки сбросятся.</p><div class="settings"><button id="cancel">Отмена</button><button id="yes">Начать заново</button></div></div>
@@ -117,5 +136,9 @@
   </div>
  </section>
 </div>
+<script src="district.js"></script>
+<script src="drive.js"></script>
+<script src="contracts.js"></script>
+<script src="controls.js"></script>
 <script src="game.js"></script>
 </body></html>

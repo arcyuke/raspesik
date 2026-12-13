@@ -9,10 +9,13 @@ for(let t of code.matchAll(/\bN\("([A-Za-z0-9]+)"\)/g))assert(ids.includes(t[1])
 assert(WebAssembly.validate(fs.readFileSync(prefix+'raster.wasm')))
 const document={createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>({addColorStop(){}})})})}
 const saved=new Map(),storage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)}
-const factory=code.slice(0,code.indexOf('async function Op()'))+'bc();Dc();Vc();Tc();return {fx:new Rr(document.createElement()),Camera:Ar,Campaign:Gr,Room:Ur,cars:Xe,hatch:Nt,metro:ki,token:We,baron:Te,tower:qe,facades:Ke,meshes:Je,path:Hr,indoors:Vr,rift:Rn};})()'
-const g=Function('document','localStorage','window','navigator','return '+factory)(document,storage,{},{}),cam=new g.Camera(56,1.9,.09,240),game=new g.Campaign(g.fx)
+const factory=code.slice(0,code.indexOf('async function Op()'))+'bc();Dc();Upgrade.city();Vc();Tc();return {w:Upgrade,fx:new Rr(document.createElement()),Camera:Ar,Campaign:Gr,Room:Ur,cars:Xe,hatch:Nt,metro:ki,token:We,baron:Te,tower:qe,facades:Ke,meshes:Je,path:Hr,indoors:Vr,rift:Rn};})()'
+const browser={}
+for(const file of ['district','drive','contracts','controls'])Function('window','document','localStorage',fs.readFileSync(prefix+file+'.js','utf8'))(browser,document,storage)
+const g=Function('document','localStorage','window','navigator','return '+factory)(document,storage,browser,{}),cam=new g.Camera(56,1.9,.09,240),game=new g.Campaign(g.fx)
+g.w.start(game)
 assert.equal(g.cars.length,20)
-assert.equal(g.facades.length,48)
+assert.equal(g.facades.length,56)
 assert.equal(g.token.length,6)
 for(const m of g.meshes)assert(m.data.every(Number.isFinite))
 function step(n=1,input={}){
@@ -36,6 +39,45 @@ function use(o,x=0,z=0){
  game.action();step()
 }
 step(2);assert.equal(game.level,1)
+if(process.env.LISTCITY)console.log(g.cars.map(c=>[c.id,c.x,c.z,c.yaw,c.name]),game.p.x,game.p.z)
+assert.equal(g.w.fleet.length,26)
+assert.equal(g.w.units.length,3)
+assert.equal(g.w.jobs.length,8)
+at(g.w.fleet[0],-2)
+g.w.ride();step(150)
+assert(!g.w.units.some(car=>car.on))
+step(140,{forward:1})
+assert(game.car?.speed>18)
+assert(g.w.units.some(car=>car.on))
+g.w.park(true);game.heat=0;game.patrol.reset()
+const fast=g.w.fleet[22]
+at(fast,0,-2)
+g.w.ride();assert.equal(game.car.model,fast);assert.equal(game.poseData(false)[8],32)
+step(62,{forward:1})
+assert(game.car.speed>8)
+assert(g.w.units.some(u=>u.on))
+const yaw=game.car.yaw
+step(9,{right:.6,forward:1})
+assert(Math.abs(game.car.yaw-yaw)>.009)
+g.w.ride();assert(game.car)
+step(36,{forward:-1})
+assert(game.car.speed<7)
+g.w.park(true);assert(!game.car)
+assert.equal(game.snapshot().garage.length,2)
+const car21=g.w.fleet[21]
+game.incoming(0,[10,21])
+game.net.peers.set(0,{id:0,x:54,y:0,z:138,zone:0,face:0,hp:100,vel:0,flag:31})
+step();assert.equal(car21.driver,0);assert.equal(car21.z,138)
+assert(game.incoming(0,[8,21,88,137,0]))
+game.net.peers.clear()
+assert.equal(car21.x,88)
+game.heat=0;game.patrol.reset()
+g.w.startJob(game,'roof')
+for(let pt of game.contract.route){at(pt);step(2)}
+assert.equal(game.contract,null);assert.equal(game.xp,300)
+game.xp=0;game.heat=0
+console.log('PASS steering / braking / pursuit / exit safety / guest car and parking / three rooftop objectives')
+
 use(g.facades[0]);assert.equal(game.zone,3);step(4)
 assert(cam.position.z<18.1)
 use(g.indoors[3][1],0,1.5);step(284)
