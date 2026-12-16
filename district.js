@@ -9,6 +9,10 @@ window.SDV = function createDistrict(engine) {
  let seed=81449
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const world={engine,clamp,dist,wrap,outer,blocks:[],fleet:[],units:[],traffic:[],dots:[],lines:[],lights:[],rings:[],special:[],props:[],steps:[],paints:[]}
+ world.bounds={minX:-234,maxX:282,minZ:-278,maxZ:278}
+ world.land=[[24,0,516,556]]
+ world.districts=[['ПОРТ',24,-118],['СИТИ',132,41],['ЦЕНТР',24,43],['НАБЕРЕЖНАЯ',24,115],
+  ['СЕВЕРНОЕ ДЕПО',24,-242],['ПРИМОРСКИЙ ПАРК',24,244],['СТАРЫЙ ГОРОД',-193,51],['АЭРОПОРТ',244,51]]
  const signNames=['ПОРТ   07','МАЯК','SEVEN','ОКЕАН','ПРИЧАЛ    4','ЮЖНОЕ КОЛЬЦО','НОРД','ГРАНИТ','ВОЛНА','ПОЛИЦИЯ','ГОРОДСКОЙ ПАТРУЛЬ','АЭРОПОРТ','СТАРЫЙ ГОРОД','ЛИНИЯ    07','КАФЕ   24','ПАРК']
  function materials(){
   texture('boards',1024,512,g=>{
@@ -88,37 +92,46 @@ window.SDV = function createDistrict(engine) {
   sea.floor(24,-1.7,-212,530,122,0xbccedf,0,[0,0,10,7])
   sea.floor(24,-1.7,212,530,122,0xbccedf,0,[0,0,10,7])
   for(let x of [-171,219])sea.floor(x,-1.65,0,120,305,0xbbd8ed,0,[0,0,6,12])
+  for(const z of [-320,320])sea.floor(24,-1.7,z,678,84,0xbccedf,0,[0,0,13,5])
+  for(const x of [-272,320])sea.floor(x,-1.7,0,76,556,0xbccedf,0,[0,0,4,18])
   sea.finish()
   for(let z of [-150,150]){
-   b.box(24,-.63,z,270,1.46,.63,metal)
+   const exits=[-100,-66,0,48,114,148],open=x=>exits.some(a=>Math.abs(x-a)<9.7)
+   for(let x=-108;x<157;x+=2.5)if(!open(x)){
+    b.box(x,-.63,z,2.51,1.46,.63,metal)
+    for(let y of [.48,1.03])b.box(x,y,z,2.51,.077,.081,metal)
+   }
    for(let x=-108;x<157;x+=5){
+    if(open(x))continue
     b.cyl(x,.56,z,.084,1.17,metal)
     b.box(x,1.14,z,.18,.16,.18,orange,0,0,0,1)
    }
-   for(let y of [.48,1.03])b.box(24,y,z,266,.077,.081,metal)
   }
   for(let x of [-110,158]){
-   b.box(x,-.61,0,.72,1.49,302,metal)
-   for(let z=-147;z<149;z+=5)b.cyl(x,.55,z,.075,1.18,metal)
-   for(let y of [.45,1.06])b.box(x,y,0,.079,.08,300,metal)
+   for(let z=-147;z<149;z+=2.5)if(![-86,0,86].some(a=>Math.abs(z-a)<10)){
+    b.box(x,-.61,z,.72,1.49,2.51,metal)
+    for(let y of [.45,1.06])b.box(x,y,z,.079,.08,2.51,metal)
+    if(Math.round((z+147)/2.5)%2===0)b.cyl(x,.55,z,.075,1.18,metal)
+   }
   }
-  // Ship, stacked containers and dockside cranes.
-  b.box(18,1.78,-168,104,6.1,17,0x283749)
-  b.box(18,.4,-168,105,1.7,17.4,0x933e32)
-  b.box(18,4.81,-168,105,.27,17.3,0xe9c499)
-  b.box(54,10,-168,11,11,14,0xb9c6c8)
+  // Cargo ship beyond the northern dock; do not obstruct a district crossing.
+  const ship=node(scene,0,0,-125),hull=new B(ship),hullSign=new B(ship,'boards')
+  hull.box(18,1.78,-168,104,6.1,17,0x283749)
+  hull.box(18,.4,-168,105,1.7,17.4,0x933e32)
+  hull.box(18,4.81,-168,105,.27,17.3,0xe9c499)
+  hull.box(54,10,-168,11,11,14,0xb9c6c8)
   for(let y of [8,11,14])for(let x=50;x<59;x+=1.49)b.box(x,y,-160.9,1.28,1,.11,black)
-  a.panel(15,3.04,-159.34,11,1.76,0xffffff,0,atlas(0,4,4))
-  const freight=new B(scene,'freight')
+  hullSign.panel(15,3.04,-159.34,11,1.76,0xffffff,0,atlas(0,4,4))
+  const freight=new B(ship,'freight')
   for(let z of [-162,-166,-170])for(let x=-29;x<43;x+=6.4){
    let count=1+Math.floor(4*rand())
    for(let k=0;k<count;k++){
     const shade=[0xe68053,0x529dae,0x9ca5c3,0xffcd6c][(k+Math.floor(rand()*4))%4]
-    b.box(x,6.17+2.56*k,z,6.22,2.48,2.97,shade)
+    hull.box(x,6.17+2.56*k,z,6.22,2.48,2.97,shade)
     freight.panel(x,6.17+2.56*k,z+1.51,6.22,2.5,shade)
    }
   }
-  freight.finish(160)
+  freight.finish(160);hull.finish(200);hullSign.finish(165)
   for(let x of [-52,36,95]){
    for(let d of [-1,1]){
     b.box(x+3.68*d,9.78,-146,.95,20.8,1.47,0xdf7334,0,0,.207*d)
@@ -144,7 +157,7 @@ window.SDV = function createDistrict(engine) {
   }
   for(let x of [-90,-51,-7,57,99,128]){b.box(x,6.6,-95,.54,13.2,.56,metal);b.box(x,12.41,-95,5.2,.76,.58,metal);b.box(x,12.5,-94.62,4.89,.43,.09,cream,0,0,0,1);solid(x,-95,.58,.61,13,'pole');glow(scene,x,12,-94,'#ffe7bb',8,.81)}
   for(let [x,z,w,d] of [[-44,108,21,17],[-19,110,16,19],[76,108,16,20],[95,107,17,18]])tower(x,z,w,d,11+rand()*8,x<0?2:0)
-  for(let x=-97;x<153;x+=11)palm(x,144,6+rand()*3.92)
+  for(let x=-97;x<153;x+=11)if(![-100,-66,0,48,114,148].some(a=>Math.abs(x-a)<9))palm(x,144,6+rand()*3.92)
   // Ferris wheel on the marina breakwater.
   const wheel=world.wheel=node(scene,29,25,158),rim=new B(wheel)
   for(let k of [-1,1]){
@@ -194,6 +207,7 @@ window.SDV = function createDistrict(engine) {
    glow(scene,u,3.87,z,'#ffb968',4,.49)
   }
   for(let x of [-85,-65,-46,-26,-6,16,36,55,77,97,118,138]){
+   if([-100,-66,0,48,114,148].some(a=>Math.abs(x-a)<10))continue
    for(let z of [146.62]){
     for(let j=0;j<5;j++)b.box(x,.52,z+j*.119,2.53,.094,.11,0x76513a)
     for(let j=0;j<3;j++)b.box(x,.745+j*.16,z+.528,2.53,.125,.061,0x855b40)
@@ -275,6 +289,166 @@ window.SDV = function createDistrict(engine) {
   for(let x of [-100,148])for(let z of [-105,-54,-16,28,61,97,122])palm(x+(x<0?-8.42:8.45),z,6.71)
   r.finish();walk.finish();p.finish();b.finish()
  }
+ function expansion(){
+  const local=(x,z)=>node(scene,x,0,z)
+  // Geometry is split into walkable 50–125 m neighbourhood chunks so the mobile
+  // renderer can reject distant blocks before submitting their triangles.
+  for(const [x,z,w,d] of [[-172,0,124,300],[220,0,124,300],[24,-214,516,128],[24,214,516,128]]){
+   for(let i=0;i<Math.ceil(w/100);i++)for(let j=0;j<Math.ceil(d/80);j++){
+    const nx=Math.ceil(w/100),nz=Math.ceil(d/80),ww=w/nx,dd=d/nz
+    const n=local(x-w/2+ww*(i+.5),z-d/2+dd*(j+.5)),b=new B(n,'slabs',5)
+    b.floor(0,-.013,0,ww,dd,0x687379,0,[0,0,ww/7,dd/7]);b.finish(215)
+   }
+  }
+  const mainX=[-170,-100,-66,0,48,114,148,218],mainZ=[-210,-86,0,86,210]
+  function road(x,z,length,vertical){
+   const ww=vertical?16:length,dd=vertical?length:16
+   world.lines.push([x,z,ww,dd])
+   const n=local(x,z),r=new B(n,'street',4),p=new B(n,'paint',6)
+   r.floor(0,.001,0,ww,dd,0x374150,0,[0,0,ww/9,dd/9])
+   for(let t=-length/2+3;t<=length/2-3;t+=6){
+    if((vertical?mainZ:mainX).some(a=>Math.abs((vertical?z:x)+t-a)<10))continue
+    for(let s of [-1,1]){
+     p.floor(vertical?s*6.9:t,.026,vertical?t:s*6.9,vertical?.10:5.97,vertical?5.97:.10,0xaabdc7)
+     p.floor(vertical?s*.15:t,.027,vertical?t:s*.15,vertical?.11:2.86,vertical?2.86:.11,cream)
+    }
+   }
+   r.finish(230);p.finish(130)
+  }
+  for(const x of mainX)for(const z of [-214,214])road(x,z,128,true)
+  for(const x of [-170,218])for(const z of [-105,-35,35,105])road(x,z,70,true)
+  for(const z of [-210,210])for(let x=-191;x<=239;x+=86)road(x,z,86,false)
+  for(const z of [-86,0,86])for(const x of [-172,220])road(x,z,124,false)
+  texture('quarterSigns',1024,128,g=>{
+   const titles=['ДЕПО','СТАРЫЙ ГОРОД','АЭРОПОРТ','ПРИМОРСКИЙ'], colors=['#ffbb6d','#f3ac9d','#96e1fb','#a5f5b1']
+   for(let i=0;i<4;i++){
+    const x=i*256
+    g.fillStyle='#13202a';g.fillRect(x,0,256,128)
+    g.fillStyle=colors[i];g.fillRect(x+6,10,244,6);g.fillRect(x+6,112,244,6)
+    g.textAlign='center';g.textBaseline='middle';g.font='700 54px OS,sans-serif'
+    g.fillText(titles[i],x+128,63,230)
+   }
+  })
+  function sign(x,z,type,yaw=0){
+   const n=local(x,z),b=new B(n),a=new B(n,'quarterSigns')
+   for(const dx of [-3.6,3.6]){
+    b.box(dx,2.6,0,.24,5.2,.25,metal,yaw)
+    solid(x+dx,z,.3,.3,5.2,'pole')
+   }
+   const uv=atlas(type,4,1)
+   a.panel(0,4.85,.15,9,2,0xffffff,yaw,uv);a.panel(0,4.85,-.15,9,2,0xffffff,yaw+PI,uv)
+   b.finish(115);a.finish(150)
+  }
+  function shed(x,z,w,d,h,c,accent){
+   const n=local(x,z),b=new B(n),panels=new B(n,'walls')
+   boxBlock(x,z,w,d,h)
+   b.box(0,h/2,0,w,h,d,c)
+   b.box(0,h,0,w+.5,.4,d+.45,metal)
+   b.box(0,h-.95,0,w+.08,.27,d+.08,accent)
+   for(let dx=-w/2+2;dx<w/2;dx+=3.8)for(const s of [-1,1]){
+    panels.panel(dx,h*.65,s*(d/2+.03),3.12,2.08,0xa9bbc9,s===1?0:PI,atlas(1))
+    b.box(dx,.68,s*(d/2+.095),2.7,.12,.17,metal)
+   }
+   for(let i=-1;i<=1;i++)b.box(i*w*.26,h+.32,0,.27,.39,d-1,accent)
+   b.finish(145);panels.finish(105)
+  }
+  // Depot: two double tracks, idle wagons, workshops and gantries. Keep tracks
+  // interrupted at road crossings so the vehicle corridors remain accessible.
+  sign(24,-217,0)
+  for(const x of [-135,-33,24,81,184]){
+   const n=local(x,-246),b=new B(n),f=new B(n,'freight')
+   const long=x===24?20:29
+   for(const dx of [-5,5]){
+    for(const rail of [-.76,.76])b.box(dx+rail,.039,0,.086,.051,29,0xa2adb1)
+    for(let z=-14;z<15;z+=1.3)b.box(dx,.015,z,2.24,.037,.24,0x554539)
+    b.box(dx,.63,0,2.76,.26,long,metal)
+    b.box(dx,2.03,0,2.59,2.49,long-.22,dx<0?0xab6142:0x507e8c)
+    for(let z=-long/2+2;z<long/2-1;z+=3.2)
+     f.panel(dx-1.304,2.02,z,3.1,2.46,0xabbeca,-PI/2)
+    boxBlock(x+dx,-246,2.76,long,3.31)
+   }
+   b.finish(150);f.finish(115)
+   if(x!==24)shed(x,-184,18,19,7.8,0x5e5952,0xe89c53)
+  }
+  // Park: geometric gardens and a lit, walk-around fountain. Repeated pieces
+  // in each garden share a draw batch rather than creating one mesh per object.
+  sign(24,219,3)
+  for(const [x,z] of [[-136,185],[-33,246],[24,248],[81,246],[184,185]]){
+   const n=local(x,z),b=new B(n),p=new B(n,'slabs',5)
+   p.floor(0,.009,0,27,34,0x536d58,0,[0,0,4,5])
+   p.floor(0,.021,0,8,34,0xacb5a2,0,[0,0,1.2,5])
+   p.floor(0,.023,0,27,6,0xaeb8a3,0,[0,0,4,1])
+   if(x===24){
+    b.cyl(0,.21,0,5.2,.42,0x6e8f91,0,0,32)
+    b.cyl(0,.438,0,4.82,.033,0x356d83,0,0,32,1)
+    b.cyl(0,.56,0,.65,1.11,cream,0,0,16)
+    for(let i=0;i<10;i++){
+     const a=i*TAU/10
+     b.link(V(2.5*Math.sin(a),.44,2.5*Math.cos(a)),V(.4*Math.sin(a),1.9,.4*Math.cos(a)),.03,blue,5)
+    }
+    solid(x,z,10.36,10.36,.45,'vault')
+   }
+   for(let dx of [-10.2,10.2])for(let dz of [-9,9]){
+    b.box(dx,.21,dz,3.9,.42,3.1,0x596d62)
+    b.cyl(dx,1.79,dz,.16,3.2,0x694e39)
+    b.ball(dx,3.46,dz,1.58,1.79,1.53,0x446848,0,8)
+    b.box(dx*.68,.48,dz,2.7,.15,.65,0xaf8066)
+    solid(x+dx,z+dz,3.95,3.15,.42,'vault')
+   }
+   b.finish(135);p.finish(170)
+  }
+  // Old town: shops, pitched tile roofs, arcaded market and a clock tower.
+  sign(-198,12,1)
+  for(const z of [-122,-55,44,114])for(const x of [-212,-140]){
+   const h=7.8+Math.abs(z%3)*1.3,n=local(x,z),b=new B(n),t=new B(n,'shops')
+   const wall=x<-200?0xa57462:0xa59c78
+   boxBlock(x,z,24,19,h)
+   b.box(0,h/2,0,24,h,19,wall)
+   for(const dz of [-4.6,4.6])b.box(0,h+1.6,dz,24.8,.4,10.5,0x614550,0,Math.sign(dz)*.34)
+   for(const dz of [-9.52,9.52])for(let dx=-9;dx<=9;dx+=6){
+    t.panel(dx,2,dz,5.5,3.6,0xffffff,dz<0?PI:0,atlas(2))
+    b.box(dx,4.12,dz,.18,7.9,.44,0xd7bba2)
+    b.box(dx,5.55,dz,2.24,2.51,.23,0x3c4656)
+    b.box(dx,5.51,dz,2.32,.1,.29,0xb6b8bf)
+   }
+   b.finish(142);t.finish(98)
+  }
+  const clock=local(-192,-52),clk=new B(clock)
+  clk.box(0,10,0,7.4,20,7.5,0x706067);clk.box(0,20,0,8,.52,8,cream)
+  for(let i=0;i<4;i++){
+   const a=i*PI/2,x=Math.sin(a)*3.81,z=Math.cos(a)*3.86
+   clk.ring(x,16.9,z,1.48,.13,cream,0,a,24,1)
+   clk.box(x,17.33,z,.079,.88,.08,cream,a,0,0,1)
+   clk.box(x,16.9,z,.92,.07,.07,cream,a,0,0,1)
+  }
+  clk.finish(215);boxBlock(-192,-52,7.4,7.5,20.2)
+  // Airfield: the runway stays clear end-to-end, landmarks stand west of it.
+  sign(230,13,2)
+  for(const z of [-123,-61,62,123])shed(186,z,26,23,9.8,0x566879,0x67d3e2)
+  for(const z of [-124,-62,0,62,124]){
+   const n=local(254,z),a=new B(n,'street',4),b=new B(n,'paint',6),lights=new B(n)
+   a.floor(0,.003,0,35,62,0x353c44,0,[0,0,4,7]);a.finish(175)
+   for(let q=-27;q<=27;q+=9){
+    b.floor(0,.022,q,.36,5.2,cream)
+    for(const u of [-15.6,15.6]){
+     b.floor(u,.021,q,.17,9,0xa9c0cc)
+     lights.box(u,.085,q,.23,.17,.23,blue,0,0,0,1)
+    }
+   }
+   if(Math.abs(z)===124)for(let t=-6;t<=6;t++)b.floor(t*1.12,.025,z<0?-24:24,.54,4.3,cream)
+   b.finish(115);lights.finish(115)
+  }
+  const towerRoot=local(230,-120),control=new B(towerRoot)
+  control.box(0,9,0,5.4,18,5.4,0x667587);control.box(0,18.55,0,8.35,2.55,8.35,0x243b51)
+  for(const a of [-1,1]){
+   control.box(0,18.73,a*4.2,8.28,1.07,.08,0x598ea1)
+   control.box(a*4.2,18.73,0,.08,1.07,8.28,0x598ea1)
+  }
+  control.box(0,20.22,0,8.8,.58,8.8,metal);control.link(V(0,20.36,0),V(0,24.5,0),.09,metal)
+  control.ball(0,24.58,0,.19,.19,.19,red,1,7)
+  control.finish(208)
+  boxBlock(230,-120,5.4,5.4,18)
+ }
  function movingCars(){
   function spawn(id,x,z,ang,color,model='sedan',name='Патруль',moving=true){
    const car=buildCar([name,x,z,ang,color,model==='sport'?4.71:5.09,2.01,model==='suv'?1.87:1.52,model,1],id%19)
@@ -326,7 +500,7 @@ window.SDV = function createDistrict(engine) {
   }
  }
  function city(){
-  materials();boulevard();harbor();movingCars()
+  materials();boulevard();harbor();expansion();movingCars()
   const n=node(),b=new B(n)
   for(let r of [2.4,2.57])b.ring(0,.048,0,r,.038,0xffc14c,PI/2,0,44,1)
   for(let s of [-1,1]){

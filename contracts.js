@@ -11,12 +11,38 @@ window.contractDistrict=function(w){
   ['coast','До рассвета','Спринт','На машине пройди южный участок от пляжа до маяка за 30 секунд. Береги кузов.',205,[[-96,137],[-51,137],[0,137],[45,137],[87,137],[146,137]],30],
   ['sight','Город с воды','Разведка','Найди четыре точки у воды, в квартале башен и на грузовом причале. Транспорт любой.',170,[[30,140],[149,41],[114,-136],[-64,-137]]],
   ['walk','Пеший курьер','Забег','Пробеги маршрут по проспекту и набережной за 50 секунд. Следи за запасом сил.',185,[[0,33],[0,80],[0,132],[47,136],[48,86]],50]
- ].map(([id,title,kind,info,xp,route,time],index)=>({id,title,kind,info,xp,index,time,route:route.map(([x,z,y=0])=>({x,z,y}))}))
- let records={},goal=null,routeTime=0,teamTime=new Map()
+,
+  ['liman','Прилив','Разведка','Проверь западный мол, подъезд к порту и открытый берег. Можно пересаживаться по пути.',160,[[-99,-137],[-66,-137],[-66,-86],[-100,-86]]],
+  ['blue','Синие фонари','Спринт','Четыре прямых и два крутых поворота по восточной стороне города.',210,[[114,86],[148,86],[148,0],[148,-86],[114,-86]],46,'car'],
+  ['signals','Три сигнала','Перехват','Проверь три антенны пешком. На каждой дождись расшифровки.',220,[[0,-86],[48,0],[48,86]],0,'hold',3],
+  ['relay','Релейная почта','Эстафета','Возьми пакет пешком, проедь квартал и донеси его до получателя пешком.',210,[[-66,86],[-66,0],[-66,-86],[-59,-86]],0,'relay','fddf'],
+  ['check','Проверка связи','Перехват','Останься у порта до ответа, затем повтори со стороны Сити.',230,[[48,-137],[114,-86]],0,'hold',5],
+  ['paint','Хрупкое стекло','Доставка','Доставь стекло из порта к мастерской. Не потеряй более 12 пунктов прочности от загрузки.',250,[[48,-137],[48,-86],[0,-86],[0,86]],90,'clean',12],
+  ['dockops','Тихий склад','Арена','В порту высадись и отрази налёт двух бойцов.',205,[[48,-137]],0,'arena',2],
+  ['sail','Над волной','Паркур','Поднимись по малому ящику на крышу и перепрыгни на соседний контейнер. Повтори во втором ряду.',250,[[67,-108,2.52],[67,-113.5,2.84],[20,-112,2.52],[20,-117.5,2.84]],0,'roof'],
+  ['light','Маяк на связи','Перехват','Удерживай точки на открытой набережной, пока маяк принимает координаты.',215,[[0,137],[48,137],[114,137]],0,'hold',3],
+  ['depot','Северное депо','Гонка','Иди по северным подъездам и развернись у депо. Следи за навигацией на развязках.',280,[[48,-86],[48,-137],[48,-210],[-66,-210],[-66,-137],[-66,-86]],75,'car'],
+  ['sun','Встречный ветер','Спринт','От набережной до парка и обратно через южную петлю.',270,[[114,137],[114,210],[48,210],[48,137],[48,86]],60,'car'],
+  ['northpost','Депо → Центр','Эстафета','Забери маршрутный лист, вези его через порт и отдай диспетчеру у проспекта.',280,[[-66,-210],[-66,-137],[-66,-86],[0,-86],[0,-79]],0,'relay','fdddf'],
+  ['westscan','Западный узел','Разведка','Проверь старый город с двух сторон и отметь выезд на кольцо.',210,[[-100,86],[-170,86],[-170,0],[-170,-86],[-100,-86]],0,'any'],
+  ['landing','Мягкая посадка','Доставка','Перевези груз из аэропорта в Сити. Прочность может снизиться не более чем на 15 пунктов.',300,[[218,86],[148,86],[114,86],[114,0]],90,'clean',15],
+  ['outer','Большой круг','Гонка','Охвати все четыре новых района. Ворота стоят на поворотах внешней трассы.',410,[[-66,-210],[48,-210],[148,-210],[148,-86],[218,-86],[218,86],[148,86],[148,210],[-100,210],[-100,86],[-170,86],[-170,-86],[-100,-86],[-100,-210],[-66,-210]],175,'car'],
+  ['eastwatch','Вышка без ответа','Перехват','Пешком доберись до восточных ворот и продержись на точках связи.',250,[[148,-86],[218,-86],[218,0]],0,'hold',4],
+  ['cables','Запасной кабель','Эстафета','Начни в старом городе, доставь кабель на центральную магистраль и передай технику.',260,[[-170,0],[-100,0],[-66,0],[-66,8]],0,'relay','fddf'],
+  ['drizzle','Трасса под дождём','Погоня','На машине доедь до северных ворот и уйди от двух экипажей, не меняя машину.',325,[[114,-210]],0,'pursuit',2],
+  ['shadow','Южный кордон','Погоня','Подними три звезды на въезде в Приморский парк и оторвись от экипажей.',360,[[148,210]],0,'pursuit',3],
+  ['legwork','Смена караула','Арена','Найди кордон в Старом городе и нейтрализуй четырёх бойцов пешком.',305,[[-170,0]],0,'arena',4],
+  ['lastmile','Последняя миля','Забег','Пешком пересечь приморский проспект и успеть к открытию ворот.',245,[[0,86],[0,137],[48,137],[48,86]],56,'foot'],
+  ['finalpost','Последний пакет','Доставка','Забери уцелевшую аппаратуру в депо, проедь через Сити и отдай её в аэропорту.',410,[[114,-210],[114,-137],[114,-86],[148,-86],[218,-86],[218,-78]],110,'relay','fddddf']
+ ].map(([id,title,kind,info,xp,route,time,mode,rule],index)=>({id,title,kind,info,xp,index,time,mode,rule,zone:index>=17?1:0,gate:index>=25?6:index>=17?3:0,route:route.map(([x,z,y=0])=>({x,z,y}))}))
+ let records={},teamTime=new Map()
+ const available=j=>Object.keys(records).filter(id=>jobs.some(k=>k.id===id)).length>=j.gate&&(!j.zone||w.bounds?.minX<=-170)
  w.jobs=jobs
  w.loadContracts=g=>{
-  try{records=JSON.parse(localStorage.getItem(slot))||{}}catch{}
+  try{const saved=JSON.parse(localStorage.getItem(slot));records=saved&&typeof saved==='object'&&!Array.isArray(saved)?saved:{}}catch{records={}}
   g.contract=null;g.pin=null
+  const reset=g.reset.bind(g)
+  g.reset=()=>{const solo=!g.net.active,result=reset();if(solo){records={};teamTime.clear();g.contract=null}return result}
  }
  function carPoint(g){
   let nearest=null,r=Infinity
@@ -28,16 +54,17 @@ window.contractDistrict=function(w){
   return nearest
  }
  function start(g,id){
-  g.pin=null;g.guided=null
   const job=jobs.find(j=>j.id===id)
+  if(job&&!available(job))return false
+  g.pin=null;g.guided=null
   g.contract=job?{...job,i:0,elapsed:0,started:false,base:g.takedowns,won:g.escaped}:null
   g.message(job?job.title+'   ·   +'+job.xp+' XP':'Возврат к сюжету',1.72)
-  g.objective()
+  g.objective();return true
  }
  w.startJob=start
  function complete(g,j){
   const best=records[j.id]||{}
-  records[j.id]={runs:(best.runs||0)+1,time:Math.min(best.time||Infinity,j.elapsed)}
+  records[j.id]={runs:(best.runs||0)+1,time:Math.min(best.time??Infinity,j.elapsed)}
   try{localStorage.setItem(slot,JSON.stringify(records))}catch{}
   g.contract=null;g.net.event(11,j.index);g.fx.chime();g.reward(j.xp,j.title)
   g.message('Выполнено   •   '+j.title+'   +'+j.xp+' XP',3);g.objective()
@@ -50,8 +77,45 @@ window.contractDistrict=function(w){
   return true
  }
  function retry(g,j,text){
-  j.started=false;j.elapsed=j.i=0;j.won=g.escaped;j.base=g.takedowns
+  j.started=false;j.elapsed=j.i=j.hold=0;j.vehicle=null;j.won=g.escaped;j.base=g.takedowns
   g.message(text+'   ·   Попробуй ещё раз',2.4)
+ }
+ const control=(j,i)=>j.mode==='relay'?j.rule[i]:['car','clean','pursuit'].includes(j.mode)?'d':['arena','hold','roof','foot'].includes(j.mode)?'f':null
+ function updateNew(g,j,dt){
+  const c=g.car,pt=j.route[j.i],r=dist(g.p,pt),need=control(j,j.i)
+  if(j.mode==='pursuit'&&j.started){
+   if(!c||c.model!==j.vehicle){retry(g,j,'Не меняй машину');return}
+   if(g.escaped>j.won)complete(g,j)
+   return
+  }
+  if(j.mode==='arena'&&j.started){
+   if(c){retry(g,j,'Только пешком');return}
+   if(g.takedowns-j.base>=j.rule)return complete(g,j)
+   if(!g.heat){g.patrol.alert(2);g.patrol.next=.8}
+   return
+  }
+  if(j.time&&j.started&&j.elapsed>=j.time)return retry(g,j,'Время вышло')
+  if(j.started&&j.mode==='foot'&&c)return retry(g,j,'Только пешком')
+  if(j.started&&j.mode==='clean'&&(!c||c.model!==j.vehicle||c.life<j.life-j.rule))return retry(g,j,'Груз повреждён или сменена машина')
+  if(r>(j.mode==='roof'?1.66:c?6.35:3.58)||need==='d'&&!c||need==='f'&&c){
+   if(j.mode==='hold')j.hold=0
+   return
+  }
+  if(j.mode==='roof'&&(Math.abs(g.p.y-pt.y)>.36||!g.p.ground))return
+  if(!j.started){j.started=true;j.elapsed=0;j.base=g.takedowns;j.vehicle=c?.model;j.life=c?.life;j.won=g.escaped}
+  if(j.mode==='pursuit'){
+   g.heat=Math.max(g.heat,j.rule)
+   Object.assign(g.pursuit,{lost:0,heat:g.heat,time:0,won:false})
+   g.fx.chime();return
+  }
+  if(j.mode==='arena'){g.patrol.alert(2);g.patrol.next=.2;return}
+  if(j.mode==='hold'){
+   j.hold=(j.hold||0)+dt
+   if(j.hold<j.rule)return
+   j.hold=0
+  }
+  if(++j.i>=j.route.length)return complete(g,j)
+  g.fx.chime()
  }
  function update(g,dt){
   const j=g.contract
@@ -59,6 +123,7 @@ window.contractDistrict=function(w){
   if(g.down){if(j.started)retry(g,j,'Перехват');return}
   const driver=g.car
   if(j.started)j.elapsed+=dt
+  if(j.mode)return updateNew(g,j,dt)
   if(j.id==='hunt'){
    if(driver&&!j.started){
     j.started=true;j.won=g.escaped;g.heat=3
@@ -91,7 +156,19 @@ window.contractDistrict=function(w){
  w.objective=g=>{
   if(g.flight||g.zone||g.cut||g.armed||g.p.install)return
   let j=g.contract
-  if(j){
+  if(j?.mode){
+   g.title=j.title;g.mark=j.route[j.i]
+   const need=control(j,j.i),progress=(j.i+1)+' / '+j.route.length
+   g.hint=j.kind+'   '+progress
+   if(j.mode==='hold')g.hint='Сигнал '+progress+'   ·   '+Math.ceil(j.rule-(j.hold||0))+' с на точке'
+   if(j.mode==='relay')g.hint=(j.i===0?'Забери груз':j.i===j.route.length-1?'Передай груз':need==='d'?'Доставь на машине':'Иди пешком')+'   ·   '+progress
+   if(j.mode==='clean'&&j.started&&g.car)g.hint='Допустимый урон: '+Math.max(0,Math.floor(j.rule+g.car.life-j.life))+'   ·   '+progress
+   if(j.time)g.hint+='   ·   '+(j.started?Math.ceil(j.time-j.elapsed)+' с':'таймер со старта')
+   if(j.mode==='pursuit'&&j.started){g.mark=null;g.hint='Оторвись от патруля, не меняй машину'}
+   if(j.mode==='arena'&&j.started){g.mark=null;g.hint='Патруль   '+Math.min(j.rule,g.takedowns-j.base)+' / '+j.rule}
+   if(need==='d'&&!g.car){g.mark=carPoint(g);g.hint='Сядь в любую машину'}
+   if(need==='f'&&g.car)g.hint='У цели выйди из машины'
+  }else if(j){
    g.title=j.title
    let total=j.route.length,at=j.i
    const driving=['ring','coast','hunt'].includes(j.id)||j.id==='box'&&j.i===1
@@ -116,9 +193,11 @@ window.contractDistrict=function(w){
   w.beacon.visible=!!show
   if(show){w.beacon.position.set(m.x,(m.y||0)+.03,m.z);w.beacon.rotation.y=g.time*.7}
  })
+ const bounds=()=>w.bounds||{minX:-109,maxX:157,minZ:-149,maxZ:149}
+ const mapView=()=>{const b=bounds();return {size:Math.max(b.maxX-b.minX,b.maxZ-b.minZ)+23,cx:(b.minX+b.maxX)/2,cz:(b.minZ+b.maxZ)/2}}
  w.map=(g,big)=>{
   let canvas=by(big?'district':'map'),ctx=canvas.getContext('2d'),N=canvas.width,P=g.p
-  const scale=N/(big?321:g.car?123:82),cx=big?24:P.x,cz=big?0:P.z,X=x=>N*.5+(x-cx)*scale,Z=z=>N*.5+(z-cz)*scale
+  const view=mapView(),scale=N/(big?view.size:g.car?123:82),cx=big?view.cx:P.x,cz=big?view.cz:P.z,X=x=>N*.5+(x-cx)*scale,Z=z=>N*.5+(z-cz)*scale
   const dot=(o,r,col,line='#0b1520')=>{
    if(!o)return
    const x=X(o.x),z=Z(o.z)
@@ -128,13 +207,13 @@ window.contractDistrict=function(w){
   const rect=(x,z,a,b,c)=>{ctx.fillStyle=c;ctx.fillRect(X(x-a/2),Z(z-b/2),a*scale,b*scale)}
   ctx.save()
   ctx.fillStyle='#153b50';ctx.fillRect(0,0,N,N)
-  rect(24,0,266,299,'#12212f')
+  for(const land of w.land||[[24,0,266,299]])rect(...land,'#12212f')
   for(let l of w.lines)rect(...l,'#384b5c')
   for(let s of E.blocks)rect(s.x,s.z,s.w*2,s.d*2,'#192c3b')
   for(let s of w.blocks)if(s.h<7)rect(s.x,s.z,s.w*2,s.d*2,'#203342')
   if(big){
    ctx.textAlign='center';ctx.font='500 23px OS,sans-serif';ctx.fillStyle='#b8cdda'
-   for(let [name,x,z] of [['ПОРТ',24,-118],['СИТИ',132,41],['ЦЕНТР',24,43],['НАБЕРЕЖНАЯ',24,115]])ctx.fillText(name,X(x),Z(z))
+   for(const [name,x,z] of w.districts||[['ПОРТ',24,-118],['СИТИ',132,41],['ЦЕНТР',24,43],['НАБЕРЕЖНАЯ',24,115]])ctx.fillText(name,X(x),Z(z))
   }
   for(let o of E.facades)if(!o.destroyed)dot(o,big?4.7:4,'#47cbb9')
   for(let o of E.tokens)if(!o.got)dot(o,big?7:7.4,'#ffb93d')
@@ -161,11 +240,15 @@ window.contractDistrict=function(w){
    if(key!=='jobs')return
    const list=by('jobList')
    list.replaceChildren()
+   list.parentElement.querySelector('h2').textContent='Журнал • '+Object.keys(records).filter(id=>jobs.some(k=>k.id===id)).length+' / '+jobs.length
    for(let j of jobs){
     const button=document.createElement('button'),record=records[j.id],active=j.id===g.contract?.id
     button.className='job'+(active?' activeJob':'')
     button.innerHTML='<span class="jobKind">'+j.kind+'  /  '+(active?'ЗАНОВО':record?'ПРОЙДЕНО':'+'+j.xp+' XP')+'</span><strong>'+j.title+'</strong><span>'+j.info+'</span>'+(record&&j.time?'<b>Рекорд  '+Number(record.time).toFixed(1)+' с</b>':'')
-    button.onclick=()=>{start(g,j.id);ui.resume()}
+    if(!available(j)){
+     button.disabled=true;button.style.opacity='.55'
+     button.querySelector('.jobKind').textContent=j.kind+'  /  ПОСЛЕ '+j.gate+' ЗАДАНИЙ'
+    }else button.onclick=()=>{if(start(g,j.id))ui.resume()}
     list.appendChild(button)
    }
    by('story').textContent=g.contract?'Вернуться к сюжету':'Продолжить сюжет'
@@ -177,8 +260,9 @@ window.contractDistrict=function(w){
    if(g.zone||g.flight)return
    let b=by('district').getBoundingClientRect(),portrait=innerWidth<innerHeight
    let u=(e.clientX-b.left)/b.width,v=(e.clientY-b.top)/b.height
-   const x=(portrait?v:u)*321-136.5,z=(portrait?1-u:v)*321-160.5
-   let pos={x:clamp(x,-109,157),z:clamp(z,-149,149),y:0}
+   const view=mapView(),box=bounds()
+   const x=(((portrait?v:u)-.5)*view.size)+view.cx,z=(((portrait?1-u:v)-.5)*view.size)+view.cz
+   let pos={x:clamp(x,box.minX,box.maxX),z:clamp(z,box.minZ,box.maxZ),y:0}
    const target=[...fleet.filter(c=>!c.state&&c.driver==null),...E.facades.filter(o=>!o.destroyed),...E.tokens.filter(o=>!o.got),...E.points[0]].sort((a,b)=>dist(pos,a)-dist(pos,b))[0]
    g.pin=target&&dist(pos,target)<5.4?target:pos
    g.guided=null;g.objective();ui.resume()

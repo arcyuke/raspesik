@@ -1,4 +1,4 @@
-const version='shift07-20261214-v3.1'
+const version='shift07-v4'
 const files=['index.html','game.js','game.css','district.js','drive.js','contracts.js','controls.js','raster.wasm','art/inter.woff','art/oswald.woff','art/shops.webp','art/street.webp','art/sky.webp','art/walls.webp','art/slabs.webp']
 const scope=self.registration.scope
 self.addEventListener('install',event=>event.waitUntil((async()=>{

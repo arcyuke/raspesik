@@ -3,7 +3,10 @@ window.controlsDistrict=function(w){
  const {clamp}=w
  const key='shift07.input.3'
  const $=id=>document.getElementById(id)
- function coord(x,y){return innerWidth<innerHeight?[y,innerWidth-x]:[x,y]}
+ function coord(x,y){
+  const frame=$('frame'),b=frame?.clientWidth?frame.getBoundingClientRect():null
+  return innerWidth<innerHeight?[y-(b?.top||0),(b?.right??innerWidth)-x]:[x-(b?.left||0),y-(b?.top||0)]
+ }
  function opts(){
   let o={sensitivity:100,dead:12}
   try{const p=JSON.parse(localStorage.getItem(key));if(p)for(let k in o)if(Number.isFinite(p[k]))o[k]=p[k]}catch{}
@@ -26,7 +29,7 @@ window.controlsDistrict=function(w){
    const t=touches.get(id)
    if(!t)return
    touches.delete(id);held.delete(t.type)
-   t.el.classList.remove('held')
+   t.el.classList.remove('held');t.stick?.classList.remove('held')
    if(t.knob){
     t.knob.style.transform='';t.stick.style.transform=''
    }
@@ -64,11 +67,13 @@ window.controlsDistrict=function(w){
    let el=e.currentTarget,[x,y]=coord(e.clientX,e.clientY),W=Math.max(innerWidth,innerHeight),H=Math.min(innerWidth,innerHeight)
    let floating=false
    if(type==='view'){
-    floating=e.pointerType!=='mouse'&&x<W*.398&&y>H*.47&&!held.has('move')
+    floating=e.pointerType!=='mouse'&&x<W*.44&&y>H*.45
+    if(floating&&held.has('move'))return
     type=floating?'move':'swipe'
    }
    if(held.has(type)||touches.has(e.pointerId))return
-   if(g.car&&['jump','fire','use'].includes(type))return
+   if(g.flight&&['ride','jump','fire','use','look'].includes(type))return
+   if(g.car&&['jump','fire','use','look'].includes(type))return
    if(!g.car&&['gas','brake','drift'].includes(type))return
    e.preventDefault();e.stopPropagation();g.fx.enable()
    const t={el,type,x,y,xv:0,yv:0}
@@ -79,10 +84,15 @@ window.controlsDistrict=function(w){
     t.cx=cx;t.cy=cy
     // A broad start zone on the left also works with either thumb size.
     if(floating){
-     t.cx=x;t.cy=y;t.stick.style.transform='translate3d('+(x-cx)+'px,'+(y-cy)+'px,0)'
-    }else if(Math.hypot(x-cx,y-cy)<t.radius*.64){
+     const halfW=(innerWidth<innerHeight?(b.bottom-b.top):(b.right-b.left))*.5
+     const halfH=(innerWidth<innerHeight?(b.right-b.left):(b.bottom-b.top))*.5
+     const sx=clamp(x,halfW+6,W*.49-halfW),sy=clamp(y,H*.42+halfH,H-halfH-6)
+     t.cx=x;t.cy=y;t.stick.style.transform='translate3d('+(sx-cx)+'px,'+(sy-cy)+'px,0)'
+    }else{
+     // A fresh thumb tap is neutral even at the edge of a visible stick.
      t.cx=x;t.cy=y
     }
+    t.stick.classList.add('held')
    }
    touches.set(e.pointerId,t);held.set(type,t);el.classList.add('held')
    try{el.setPointerCapture(e.pointerId)}catch{}
@@ -97,7 +107,7 @@ window.controlsDistrict=function(w){
    el.addEventListener('pointerdown',e=>begin(e,name),{passive:false})
    el.addEventListener('lostpointercapture',end)
    if(el.tagName==='BUTTON')el.addEventListener('click',e=>{
-    if(e.detail||ui.paused||g.cut||g.down)return
+    if(e.detail||ui.paused||g.cut||g.down||g.flight)return
     if(name==='jump')g.jump()
     if(name==='fire')g.shot=true
     if(name==='use')g.action()
@@ -132,7 +142,7 @@ window.controlsDistrict=function(w){
    }
    blockFollow-=dt
    if(yaw||pitch||shoot||g.kick){blockFollow=.48;lastTurn=offset=0}
-   if(ui.follow&&!g.flight&&!g.p.install&&!g.p.trick&&blockFollow<=0){
+   if(ui.follow&&!look&&!held.has('swipe')&&!g.flight&&!g.p.install&&!g.p.trick&&blockFollow<=0){
     // Ease toward the intended diagonal exactly once. Never rotate in place or invert reverse.
     if(forward>.21&&Math.abs(right)>.12){
      const theta=Math.atan2(right,forward)
@@ -159,6 +169,7 @@ window.controlsDistrict=function(w){
    $('use').hidden=!!(car||g.flight||g.down||p.install)||!(g.near||g.armed||g.poi)
    $('look').classList.remove('firing','ready');$('actIcon').setAttribute('href','#eyeI')
    $('use').classList.toggle('ready',!!g.armed)
+   $('ride').classList.toggle('slow-first',!!car&&Math.hypot(car.vx,car.vz)>4.4)
    set('rideText',car?'Выйти':'Сесть')
    set('useText',g.armed?'Импульс':g.poi?'Действие':'Заряд')
    if(!g.zone&&!g.flight){

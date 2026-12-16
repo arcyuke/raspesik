@@ -273,3 +273,35 @@ footer span{font-size:.88em;color:#92a7b9}
  #frame .driving #dial{padding-bottom:.43em}
  #speed{font-size:26px}
 }
+
+/* Street instruments: clear silhouettes without hiding the curb or the target. */
+#frame{--panel-ink:#0b1524;--panel-line:#465c71}
+#panel{border-radius:4px;border-color:var(--panel-line);background:#101b28fa;box-shadow:0 12px 64px #010817bb,0 0 0 4px #07111c80}
+#panel header{border-bottom-color:#486170}
+#jobList .job{border-radius:3px}
+#panel .jobKind,#panel h3{letter-spacing:.065em}
+#panel .page{overscroll-behavior:contain;scrollbar-color:#50687e #101b28;scrollbar-width:thin}
+#radar{box-shadow:0 0 0 1px #b4d2ec,0 0 0 4px #121e2c,0 4px 16px #02091185}
+#hud .stick{background:radial-gradient(ellipse,#09142317 39%,#071727a6)}
+#hud .stick.held{background:radial-gradient(ellipse,#19454840 40%,#0e2939b8)}
+#hud #ride.slow-first{color:#ffd580;border-color:#ffc251;background:#33301dd9}
+#hud #cross{box-shadow:0 0 0 1px #101822ad,0 0 4px #010810}
+@media (max-height:500px),(max-width:500px){
+ #frame{--side:max(5.2%,16px);--stick:clamp(78px,24vmin,125px);--foot:clamp(17px,5.25vmin,29px);--key:clamp(43px,12.25vmin,62px)}
+ #hud #fire,#hud #jump{right:calc(var(--side) + var(--stick) + 10px)}
+ #hud #jump{right:calc(var(--side) + max(var(--stick) + 10px,var(--key)*2 + 15px));bottom:calc(var(--foot) + var(--key)*1.19 + 10px)}
+ #hud #use,#hud #ride{bottom:calc(var(--foot) + var(--stick) + 9px)}
+ #hud #fire{bottom:var(--foot)}
+ #hud #cross{width:4px;height:4px}
+ #top .tool{width:max(40px,var(--bar));height:max(40px,var(--bar))}
+ #jobsBtn,#netBtn{min-height:39px;top:calc(var(--edge) + max(40px,var(--bar)) + 6px)}
+ #task{max-width:calc(100% - var(--map) - var(--edge)*3 - 155px)}
+ #task .label{font-size:clamp(14px,4.4vmin,21px)}
+ #taskHint{font-size:clamp(10px,2.95vmin,13px)}
+ #callout{bottom:calc(var(--foot) + 7px);max-width:29%;font-size:1em}
+ #vitals{bottom:3px;padding:.29em .5em;gap:.66em}
+ #vitals .bar>span{width:clamp(32px,9vmin,64px)}
+ #netHome .primary,#network button{min-height:41px}
+ #network select,#network input{min-height:41px}
+ #panel #close{min-width:40px;min-height:40px}
+}
