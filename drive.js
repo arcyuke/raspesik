@@ -3,6 +3,17 @@ window.driveDistrict = function (w) {
  const {clamp,dist,wrap,engine:E,fleet,units,traffic}=w
  const {solids,scene,node,Batch:B,curb,gap,project,clear}=E
  const fleetBodies=new Map()
+ // Top speed, launch, grip, brake, steering, roll, rough-ground retention, mass.
+ const tune={
+  sport:[39,14.4,12.5,20.2,1.05,.82,.59,.9],
+  coupe:[35,13.2,11.3,19.1,1.04,.91,.67,.95],
+  sedan:[33,12.3,10.3,18.6,1,1,.76,1],
+  hatch:[30,13.7,11.7,19.4,1.18,1.13,.77,.84],
+  wagon:[31,11.6,10.5,18.5,.95,1.1,.81,1.08],
+  suv:[31,12.4,10.9,17.4,.91,1.33,.94,1.24],
+  van:[27,10.5,8.9,16.3,.83,1.43,.88,1.43]
+ }
+ const profile=c=>tune[c.style]||(c.h>=2?tune.van:c.h>1.75?tune.suv:c.h<1.46?tune.sport:tune.sedan)
  const pi=Math.PI,sin=Math.sin,cos=Math.cos,abs=Math.abs
  const approach=(v,t,m)=>v+clamp(t-v,-m,m)
  const damp=(v,t,lambda,dt)=>v+(t-v)*(1-Math.exp(-lambda*dt))
@@ -16,6 +27,7 @@ window.driveDistrict = function (w) {
  const damageState=()=>fleet.filter(c=>lifeOf(c)<100).map(c=>[...position(c),lifeOf(c)])
  const validDamage=a=>Array.isArray(a)&&a.length===5&&validPark(a.slice(0,4))&&Number.isInteger(a[4])&&a[4]>=0&&a[4]<100
  let game,garageDirty=false,invincible=0,alarm=0,screenKick=0,skids=[],skidDelay=0,motor,saveDelay=0,netClock=0,lastSync=-10
+ let dustAt=0
  let cameraYaw=0,cameraSlow=0,camOrbit=0,camPitch=0,collisionTime=0,blocked=0,arrest=0
  const soundGraph=(g,d)=>{
   const fx=g.fx
@@ -32,10 +44,11 @@ window.driveDistrict = function (w) {
   }
   let t=motor.ctx.currentTime
   if(!d){motor.gain.gain.setTargetAtTime(0,t,.05);return}
-  let rpm=34+45*d.rpm
+  const mass=d.mass??1
+  let rpm=38-11*(mass-1)+68*d.rpm
   motor.nodes.forEach((v,i)=>v.frequency.setTargetAtTime(rpm*(i?1.513:1),t,.047))
-  motor.filter.frequency.setTargetAtTime(170+d.rpm*325,t,.073)
-  motor.gain.gain.setTargetAtTime(.062+.053*d.rpm,t,.05)
+  motor.filter.frequency.setTargetAtTime(150+d.rpm*470,t,.073)
+  motor.gain.gain.setTargetAtTime(.036+.06*d.rpm+.035*Math.max(0,d.gas),t,.05)
  }
  function place(c,x,z,yaw,dt=0,speed=0,turn=0,roll=0,pitch=0){
   c.x=x;c.z=z;c.yaw=yaw
@@ -112,9 +125,10 @@ window.driveDistrict = function (w) {
   let c=near(g)
   if(!c){g.message('Подойди к свободной машине',1.3);return}
   c.moved=true
-  const fast=c.h<1.46,heavy=c.h>1.75
-  g.car={model:c,vx:0,vz:0,omega:0,speed:0,gas:0,turn:0,roll:0,pitch:0,yaw:c.yaw,grip:heavy?8.7:fast?12.4:10.3,
-   power:heavy?10.3:fast?14.1:12.3,limit:heavy?27:fast?38:33,life:lifeOf(c),gear:1,rpm:.01,time:0,slipping:false,steer:0}
+  const [limit,power,grip,brake,steer,lean,rough,mass]=profile(c)
+  g.car={model:c,vx:0,vz:0,omega:0,speed:0,gas:0,turn:0,roll:0,pitch:0,yaw:c.yaw,
+   limit,power,grip,brake,steer,lean,rough,mass,life:lifeOf(c),gear:1,rpm:.01,time:0,slipping:false}
+  dustAt=0
   cameraYaw=c.yaw;camPitch=0;camOrbit=0;cameraSlow=0;arrest=0;collisionTime=0;blocked=0
   g.heat=Math.max(g.heat,g.contract?.id==='hunt'?3:1)
   g.act=false;g.jumpTime=0;g.shot=false;g.hidden=false;g.guided=null;g.poi=g.near=null
@@ -151,7 +165,7 @@ window.driveDistrict = function (w) {
  }
  w.damageCar=(c,amount)=>{
   if(!game||!c||fleet[c.id]!==c||c.state!==0||c.driver!=null||!(amount>0)||!Number.isFinite(amount))return false
-  const life=Math.max(0,lifeOf(c)-Math.round(amount))
+  const life=Math.max(0,lifeOf(c)-Math.max(1,Math.round(amount)))
   if(life===0)wreckCar(c)
   else {
    const before=lifeOf(c)
@@ -159,6 +173,15 @@ window.driveDistrict = function (w) {
    if(before>28&&life<=28&&game.car?.model===c)game.message('Двигатель дымит',1.8)
   }
   syncDamage(c)
+  return true
+ }
+ w.repairCampaignCar=(amount)=>{
+  const g=game,c=g?.car?.model
+  if(!c||g.heat||lifeOf(c)>=100||!Number.isFinite(amount)||amount<1)return false
+  const life=Math.min(100,lifeOf(c)+Math.round(amount))
+  setLife(c,life);c.repairUntil=g.time+2.25
+  g.net.event(19,...position(c),life)
+  saveGarage()
   return true
  }
  function traceDamage(dt){
@@ -193,7 +216,7 @@ window.driveDistrict = function (w) {
   d.vx-=dot*nx*1.14;d.vz-=dot*nz*1.14
   const magnitude=-dot*weight
   if(magnitude>3.2&&impact&&invincible<=0){
-   d.hit=(d.hit||0)+Math.round(Math.max(0,magnitude-3.1)*1.58)
+   d.hit=(d.hit||0)+Math.round(Math.max(0,magnitude-3.1)*1.58/(.7+.3*d.mass))
    d.omega*=.27;d.pitch+=clamp(-dot*.005,0,.052)
    collisionTime=.63;spark(x,z,magnitude)
   }
@@ -234,25 +257,28 @@ window.driveDistrict = function (w) {
   g.jumpTime=0;g.act=false;g.shot=false
   const n=Math.max(1,Math.ceil(dt*110)),h=dt/n
   let lateral=0,long=0
+  const pavement=(w.lines||[]).some(([x,z,a,b])=>abs(d.x-x)<a*.5+.32&&abs(d.z-z)<b*.5+.32)
+  const gripSurface=pavement?1:d.rough
+  d.gas=damp(d.gas,clamp(input.forward,-1,1),10,dt)
   for(let step=0;step<n;step++){
    const forwardX=-sin(d.yaw),forwardZ=-cos(d.yaw),rightX=cos(d.yaw),rightZ=-sin(d.yaw)
    let v=d.vx*forwardX+d.vz*forwardZ,side=d.vx*rightX+d.vz*rightZ
    const gas=clamp(input.forward,-1,1),turn=clamp(input.right,-1,1),skid=input.brake
    d.turn=approach(d.turn,turn,h*(turn?4.7:6.4))
-   const steering=(.615-.372*clamp(abs(v)/27))*d.turn
-   const rate=-v*Math.tan(steering)/(c.len*1.27)
+   const steering=(.615-.372*clamp(abs(v)/27))*d.turn*d.steer
+   const rate=-v*Math.tan(steering)/(c.len*1.27)*(.66+.34*gripSurface)
    const maxRate=(skid?2.36:1.75)/(1+.024*abs(v))
    d.omega=damp(d.omega,clamp(rate*(skid?1.5:1),-maxRate,maxRate),skid?6.6:10,h)
    const yawStep=d.omega*h;d.yaw=wrap(d.yaw+yawStep)
    const slowing=gas*v<-.04
-   const driveForce=slowing?18.6:gas>=0?d.power*(1-.59*clamp(v/d.limit))*(.62+.38*clamp(d.life/45)):6.32
+   const driveForce=slowing?d.brake:gas>=0?d.power*(1-.59*clamp(v/d.limit))*(.62+.38*clamp(d.life/45))*(.73+.27*gripSurface):6.32
    d.braking=slowing||skid;const prev=v
    if(slowing)v=approach(v,0,driveForce*h*abs(gas))
    else v+=driveForce*gas*h
    v=approach(v,0,(.58+.0046*v*v+(gas?0:1.13)+(skid?9.53:0))*h)
-   v=clamp(v,-9.6,d.limit)
+   v=clamp(v,-9.6,d.limit*(.73+.27*gripSurface))
    lateral=side
-   const tyreForce=skid?4.18:d.grip*(1+.35*clamp(1-abs(v)/11))
+   const tyreForce=(skid?4.18:d.grip*(1+.35*clamp(1-abs(v)/11)))*gripSurface
    side=approach(side,0,tyreForce*h)
    side*=Math.exp(-h*(skid?.32:.94))
    d.vx=v*forwardX+side*rightX;d.vz=v*forwardZ+side*rightZ
@@ -260,11 +286,23 @@ window.driveDistrict = function (w) {
    long=(v-prev)/h
    resolve(d,h)
    d.speed=-sin(d.yaw)*d.vx-cos(d.yaw)*d.vz
-   d.roll=damp(d.roll,-.068*clamp(-d.omega*d.speed*.071,-1,1),7,h)
+   d.roll=damp(d.roll,-.068*d.lean*clamp(-d.omega*d.speed*.071,-1,1),7,h)
    d.pitch=damp(d.pitch,clamp(long*.0028,-.058,.047),8,h)
   }
   d.slipping=abs(lateral)>3.9||input.brake&&abs(d.speed)>3.4
-  d.gear=Math.min(5,Math.floor(abs(d.speed)/7.75)+1);d.rpm=damp(d.rpm,(abs(d.speed)%7.75)*.074+.15*abs(input.forward)+.044*d.gear,5,dt)
+  const v=abs(d.speed)/d.limit,shift=[0,.18,.35,.55,.76,1.08]
+  while(d.gear<5&&v>shift[d.gear])d.gear++
+  while(d.gear>1&&v<shift[d.gear-1]-.036)d.gear--
+  const throttle=clamp((v-shift[d.gear-1])/(shift[d.gear]-shift[d.gear-1]))
+  d.rpm=damp(d.rpm,.105+throttle*.65+.16*abs(d.gas),6,dt)
+  if((dustAt-=dt)<=0&&abs(d.speed)>4&&(d.slipping||!pavement)){
+   dustAt=.09
+   const fx=g.fx,img=fx.smoke?.[Math.floor(Math.random()*fx.smoke.length)]
+   if(img&&fx.particles.length<150)for(const side of [-1,1]){
+    const x=d.x+sin(d.yaw)*c.len*.64+cos(d.yaw)*c.width*.83*side,z=d.z+cos(d.yaw)*c.len*.64-sin(d.yaw)*c.width*.83*side
+    fx.particles.push({type:'smoke',img,size:pavement?.38:.5,x,z,y:curb(x,z)+.16,vx:d.vx*.12,vz:d.vz*.12,vy:.44,t:0,life:.36})
+   }
+  }
   if(d.slipping){
    if(skidDelay<=0){
     skidDelay=.054;const dir=sin(d.yaw),co=cos(d.yaw)
@@ -447,7 +485,7 @@ window.driveDistrict = function (w) {
   if(!Array.isArray(states))return
   for(const v of states.slice(0,fleet.length))if(validDamage(v)){
    const [id,x,z,a,life]=v,c=fleet[id]
-   if(lifeOf(c)<=life)continue
+   if(lifeOf(c)<=life||life>0&&c.repairUntil>game.time)continue
    if(life===0&&game.car?.model!==c)place(c,x,z,a)
    if(life===0)wreckCar(c,!init)
    else setLife(c,life)
@@ -475,7 +513,7 @@ window.driveDistrict = function (w) {
    if(g.car)park(true,true)
    lastSync=-1;for(let u of units)u.on=u.root.visible=u.shadow.visible=false
    for(let c of fleet){
-    c.driver=null;c.localUntil=0;c.brokenUntil=0;c.life=100;c.smokeDelay=0
+    c.driver=null;c.localUntil=0;c.brokenUntil=0;c.life=100;c.smokeDelay=0;c.repairUntil=0
     if(c.loan){c.state=0;c.root.visible=true;c.wreck.visible=c.pulse.visible=false;c.body.h=c.h;c.age=0}
    }
    restore(v?.garage);g.pin=null;g.contract=null
@@ -483,6 +521,14 @@ window.driveDistrict = function (w) {
   }
   g.incoming=(from,e)=>{
    let [kind,id]=e
+   if(kind===19){
+    const c=fleet[id],peer=g.net.peers.get(from)
+    if(!c||!peer||peer.zone||c.state!==0||g.car?.model===c||e.length!==6||!validPark(e.slice(1,5)))return false
+    const life=e[5]
+    if(!Number.isInteger(life)||life<1||life>100||c.driver!==from&&peer.flag!==id+10||dist(peer,{x:e[2],z:e[3]})>42)return false
+    if(lifeOf(c)<life){setLife(c,life);c.repairUntil=g.time+2.25}
+    return true
+   }
    if(kind===12||kind===13){
     if(!validDamage(e.slice(1))||(e[5]===0)!==(kind===12))return false
     const c=fleet[id],peer=g.net.peers.get(from)
@@ -490,7 +536,8 @@ window.driveDistrict = function (w) {
     const owns=c.driver===from||peer.flag===id+10
     const point={x:e[2],z:e[3]}
     if(owns?dist(peer,point)>42:dist(peer,c)>44||dist(c,point)>3)return false
-    applyDamage([e.slice(1)])
+    if(kind===13&&lifeOf(c)>e[5]){c.repairUntil=0;setLife(c,e[5])}
+    else applyDamage([e.slice(1)])
     return true
    }
    if(kind===8&&validPark(e.slice(1))){
@@ -533,6 +580,22 @@ window.driveDistrict = function (w) {
    ctx.globalCompositeOperation='lighter'
    if(g.car){
     const d=g.car,c=d.model,S=sin(d.yaw),C=cos(d.yaw)
+    const lights=(w.lightLevel??.38)<.65
+    if(lights)for(let k of [-1,1]){
+     const x=c.x-S*c.len-C*c.width*k*.65,z=c.z-C*c.len+S*c.width*k*.65
+     const cap=pt(x,c.h*.43,z),beam=pt(x-S*3.25,.04,z-C*3.25)
+     if(cap.d>.7&&cap.d<23){
+      const r=clamp(cap.s*.58,3,44),bloom=ctx.createRadialGradient(cap.x,cap.y,0,cap.x,cap.y,r)
+      bloom.addColorStop(0,'#e1f4ff99');bloom.addColorStop(.24,'#c7e9ff47');bloom.addColorStop(1,'#93b7ff00')
+      ctx.fillStyle=bloom;ctx.fillRect(cap.x-r,cap.y-r,2*r,2*r)
+     }
+     if(beam.d>1.3&&beam.d<24&&!E.occlusion({x,y:.85,z},{x:x-S*3.25,y:.07,z:z-C*3.25})){
+      ctx.save();ctx.translate(beam.x,beam.y);ctx.rotate(Math.atan2(beam.y-cap.y,beam.x-cap.x));ctx.scale(1,.38)
+      const r=clamp(beam.s*2.9,3,140),pool=ctx.createRadialGradient(0,0,0,0,0,r)
+      pool.addColorStop(0,'#b1d0ed32');pool.addColorStop(.5,'#87a8d517');pool.addColorStop(1,'#6895bf00')
+      ctx.fillStyle=pool;ctx.fillRect(-r,-r,2*r,2*r);ctx.restore()
+     }
+    }
     for(let k of [-1,1]){
      const x=c.x+S*c.len+C*c.width*k*.65,z=c.z+C*c.len-S*c.width*k*.65
      const p=pt(x,c.h*.55,z)

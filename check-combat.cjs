@@ -2,7 +2,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const code=fs.readFileSync('game.js','utf8')
 const doc=fs.readFileSync('index.html','utf8')
-assert(doc.includes('src="game.js"'))
+assert(doc.includes('src="game.js?v=5"'))
 const document={createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>({addColorStop(){}})})})}
 const localStorage={getItem:()=>null,setItem(){},removeItem(){}}
 const browser={}

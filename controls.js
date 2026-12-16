@@ -24,7 +24,7 @@ window.controlsDistrict=function(w){
    slider.oninput()
   }
   const touches=ui.drag,held=new Map(),baseClear=ui.clear.bind(ui)
-  let swipeX=0,swipeY=0,lastTurn=0,offset=0,blockFollow=0,priorDrive=false
+  let swipeX=0,swipeY=0,lastTurn=0,offset=0,blockFollow=0,priorDrive=false,sprinting=false
   const stop=id=>{
    const t=touches.get(id)
    if(!t)return
@@ -33,12 +33,12 @@ window.controlsDistrict=function(w){
    if(t.knob){
     t.knob.style.transform='';t.stick.style.transform=''
    }
-   if(t.type==='move'){offset=lastTurn=0}
+   if(t.type==='move'){offset=lastTurn=0;sprinting=false}
    if(t.el.hasPointerCapture?.(id))try{t.el.releasePointerCapture(id)}catch{}
   }
   ui.clear=()=>{
    for(let id of [...touches.keys()])stop(id)
-   held.clear();swipeX=swipeY=offset=lastTurn=0;blockFollow=0
+   held.clear();swipeX=swipeY=offset=lastTurn=0;blockFollow=0;sprinting=false
    baseClear()
   }
   w.resetInput=ui.clear
@@ -80,7 +80,7 @@ window.controlsDistrict=function(w){
    if(type==='move'||type==='look'){
     t.stick=$(type);t.knob=t.stick.querySelector('.knob')
     const b=t.stick.getBoundingClientRect(),[cx,cy]=coord((b.left+b.right)/2,(b.top+b.bottom)/2)
-    t.radius=Math.max(26,b.width*.327)
+    t.radius=Math.max(25,Math.min(b.width,b.height??b.width)*.345)
     t.cx=cx;t.cy=cy
     // A broad start zone on the left also works with either thumb size.
     if(floating){
@@ -129,11 +129,15 @@ window.controlsDistrict=function(w){
   ui.input=(dt=.016)=>{
    let key=k=>ui.keys[k]?1:0,walk=held.get('move'),look=held.get('look')
    let forward=walk?-walk.yv:key('KeyW')-key('KeyS'),right=walk?walk.xv:key('KeyD')-key('KeyA')
-   let run=walk?Math.hypot(forward,right)>.835:key('ShiftLeft')||key('ShiftRight')
+   // Hysteresis keeps an analog thumb hovering around the sprint threshold stable.
+   if(walk)sprinting=Math.hypot(forward,right)>(sprinting?.737:.847)
+   const run=walk?sprinting:key('ShiftLeft')||key('ShiftRight')
    const curve=t=>t*(.33+.67*Math.abs(t)),m=prefs.sensitivity*.01
    let yaw=(key('ArrowRight')-key('ArrowLeft'))*2.35+curve(look?.xv||0)*2.76*m
    let pitch=(key('ArrowDown')-key('ArrowUp'))*1.52+curve(look?.yv||0)*1.78*m
-   yaw+=swipeX*m/Math.max(.001,dt);pitch+=swipeY*m/Math.max(.001,dt)
+   // Limit one-frame swipe jumps without shrinking ordinary gestures.
+   const safeDt=Math.max(.001,dt)
+   yaw+=clamp(swipeX*m,-.44,.44)/safeDt;pitch+=clamp(swipeY*m,-.31,.31)/safeDt
    swipeX=swipeY=0
    let shoot=!!(held.has('fire')||key('KeyF')),brake=!!(held.has('drift')||key('Space'))
    if(g.car){
@@ -159,6 +163,11 @@ window.controlsDistrict=function(w){
   }
   const update=ui.update.bind(ui)
   const set=(name,value)=>{let el=$(name);if(el.textContent!==String(value))el.textContent=value}
+  const actionLabels=new Map()
+  function label(name,value){
+   if(actionLabels.get(name)===value)return
+   $(name).setAttribute('aria-label',value);actionLabels.set(name,value)
+  }
   ui.update=(cam,width,height)=>{
    update(cam,width,height)
    if(ui.paused||g.cut)return
@@ -167,7 +176,11 @@ window.controlsDistrict=function(w){
    const c=w.nearCar(g)
    $('ride').hidden=(!c&&!car)||!!g.flight||!!g.down
    $('use').hidden=!!(car||g.flight||g.down||p.install)||!(g.near||g.armed||g.poi)
-   $('look').classList.remove('firing','ready');$('actIcon').setAttribute('href','#eyeI')
+   $('look').classList.toggle('aiming',!!(held.has('look')||held.has('fire')))
+   $('hud').classList.toggle('pressure',!!g.heat)
+   label('rank','Герой: уровень '+g.level+'. Открыть навыки')
+   label('ride',car?'Выйти из машины':'Сесть в машину')
+   label('use',g.armed?'Активировать импульс':g.poi?(g.use||'Действие'):'Заложить заряд')
    $('use').classList.toggle('ready',!!g.armed)
    $('ride').classList.toggle('slow-first',!!car&&Math.hypot(car.vx,car.vz)>4.4)
    set('rideText',car?'Выйти':'Сесть')
@@ -194,7 +207,7 @@ window.controlsDistrict=function(w){
     set('taskTitle','Район 07')
     set('taskHint','Выбери задание или подойди к машине')
    }
-   $('cross').hidden=!!(car||g.flight||g.cut||g.down||!(g.heat||g.kick||g.hitTime||g.patrol.target!=null))
+   $('cross').hidden=!!(car||g.flight||g.cut||g.down||!(g.heat||g.kick||g.hitTime||g.patrol.target!=null||held.has('look')||held.has('fire')))
    $('cross').classList.toggle('hit',g.hitTime>0)
    $('cross').style.transform='translate(-50%,-50%) scale('+(1+g.kick*3.1)+')'
   }

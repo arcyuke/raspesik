@@ -76,7 +76,7 @@ async function run(){
    await a.page.reload()
    await a.page.locator('#intro').waitFor({state:'hidden',timeout:30000})
    console.log('PASS service worker offline reload')
-   if(process.env.CHECK_STANDALONE==='1'){await make({width:844,height:390},'/Shift07-v4.html');console.log('PASS standalone launch')}
+   if(process.env.CHECK_STANDALONE==='1'){await make({width:844,height:390},'/Shift07-v5.html');console.log('PASS standalone launch')}
    }
    assert.deepEqual(errors,[])
  }finally{await browser.close()}

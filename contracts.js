@@ -35,15 +35,58 @@ window.contractDistrict=function(w){
   ['lastmile','Последняя миля','Забег','Пешком пересечь приморский проспект и успеть к открытию ворот.',245,[[0,86],[0,137],[48,137],[48,86]],56,'foot'],
   ['finalpost','Последний пакет','Доставка','Забери уцелевшую аппаратуру в депо, проедь через Сити и отдай её в аэропорту.',410,[[114,-210],[114,-137],[114,-86],[148,-86],[218,-86],[218,-78]],110,'relay','fddddf']
  ].map(([id,title,kind,info,xp,route,time,mode,rule],index)=>({id,title,kind,info,xp,index,time,mode,rule,zone:index>=17?1:0,gate:index>=25?6:index>=17?3:0,route:route.map(([x,z,y=0])=>({x,z,y}))}))
- let records={},teamTime=new Map()
- const available=j=>Object.keys(records).filter(id=>jobs.some(k=>k.id===id)).length>=j.gate&&(!j.zone||w.bounds?.minX<=-170)
+ const progressSlot=slot+'.campaign'
+ const chapters=[
+  {name:'I · Южное кольцо',first:0,last:8,gate:0,text:'Первые заезды, портовые дела и знакомство с городом.'},
+  {name:'II · Сигналы порта',first:8,last:17,gate:0,text:'Работа на набережной: связь, доставка и вылазки.'},
+  {name:'III · За кольцевой',first:17,last:25,gate:3,text:'Старый город, депо, Приморский парк и аэропорт.'},
+  {name:'IV · Южный кордон',first:25,last:30,gate:6,text:'Перехваты и финальный рейс через весь город.'}
+ ]
+ const finishGate=14
+ let records={},progress=fresh(),teamTime=new Map()
+ function fresh(){return {repair:0,aid:0,active:null,roam:false}}
+ const cleared=()=>jobs.reduce((n,j)=>n+Number(!!records[j.id]),0)
+ const requirement=j=>j.id==='finalpost'?finishGate:j.gate
+ const available=j=>!!records[j.id]||(cleared()>=requirement(j)&&(!j.zone||w.bounds?.minX<=-170))
+ const save=()=>{
+  try{localStorage.setItem(slot,JSON.stringify(records));localStorage.setItem(progressSlot,JSON.stringify(progress))}catch{}
+ }
  w.jobs=jobs
+ w.campaignStatus=()=>({...progress,cleared:cleared(),finale:!!records.finalpost,complete:cleared()===jobs.length})
+ function displayProgress(){const out=document.getElementById?.('jobProgress');if(out)out.textContent=cleared()+'/'+jobs.length}
  w.loadContracts=g=>{
   try{const saved=JSON.parse(localStorage.getItem(slot));records=saved&&typeof saved==='object'&&!Array.isArray(saved)?saved:{}}catch{records={}}
-  g.contract=null;g.pin=null
+  try{
+   const saved=JSON.parse(localStorage.getItem(progressSlot))
+   progress=saved&&typeof saved==='object'?{repair:clamp(Number(saved.repair)||0,0,30),aid:clamp(Number(saved.aid)||0,0,30),active:typeof saved.active==='string'?saved.active:null,roam:saved.roam===true}
+    :{...fresh(),repair:Math.min(3,Math.floor(cleared()/3)),aid:Math.min(3,Math.floor(cleared()/4))}
+  }catch{progress=fresh()}
+  displayProgress()
+  g.contract=null;g.pin=null;g.freeRoam=progress.roam
+  const mission=jobs.find(j=>j.id===progress.active&&available(j))
+  if(mission&&!g.net.active)activate(g,mission)
   const reset=g.reset.bind(g)
-  g.reset=()=>{const solo=!g.net.active,result=reset();if(solo){records={};teamTime.clear();g.contract=null}return result}
+  g.reset=()=>{const solo=!g.net.active,result=reset();if(solo){records={};progress=fresh();teamTime.clear();g.contract=null;g.freeRoam=false;save();displayProgress()}return result}
  }
+ function activate(g,job,roam=false){
+  g.pin=null;g.guided=null;g.freeRoam=roam
+  g.contract=job?{...job,i:0,elapsed:0,started:false,base:g.takedowns,won:g.escaped}:null
+ }
+ function supply(g,kind){
+  if(g.net.active||!['repair','aid'].includes(kind)||!progress[kind]||g.cut||g.down||g.heat||g.flight)return false
+  const before=kind==='repair'?g.car?.life:g.p.hp
+  if(kind==='repair'){
+   if(!w.repairCampaignCar?.(45))return false
+  }else{
+   if(g.p.hp>=g.maxHealth)return false
+   g.p.hp=Math.min(g.maxHealth,g.p.hp+55);g.p.injured=0
+  }
+  --progress[kind];save();g.save?.();g.fx.chime()
+  const recovered=Math.round((kind==='repair'?g.car.life:g.p.hp)-before)
+  g.message(kind==='repair'?'Ремкомплект: +'+recovered+' к состоянию машины':'Аптечка: +'+recovered+' к здоровью',2.4)
+  return true
+ }
+ w.useCampaignSupply=supply
  function carPoint(g){
   let nearest=null,r=Infinity
   for(let c of fleet){
@@ -53,21 +96,34 @@ window.contractDistrict=function(w){
   }
   return nearest
  }
- function start(g,id){
+ function start(g,id,roam=false){
   const job=jobs.find(j=>j.id===id)
-  if(job&&!available(job))return false
-  g.pin=null;g.guided=null
-  g.contract=job?{...job,i:0,elapsed:0,started:false,base:g.takedowns,won:g.escaped}:null
-  g.message(job?job.title+'   ·   +'+job.xp+' XP':'Возврат к сюжету',1.72)
+  if(id!=null&&(!job||!available(job)))return false
+  activate(g,job,roam)
+  if(!g.net.active){progress.active=job?.id||null;progress.roam=roam;save()}
+  g.message(job?job.title+(records[job.id]?' · Повтор':' · +'+job.xp+' XP'):roam?'Свободный режим':'Возврат к сюжету',1.72)
   g.objective();return true
  }
  w.startJob=start
  function complete(g,j){
-  const best=records[j.id]||{}
+  const best=records[j.id]||{},first=!best.runs
   records[j.id]={runs:(best.runs||0)+1,time:Math.min(best.time??Infinity,j.elapsed)}
-  try{localStorage.setItem(slot,JSON.stringify(records))}catch{}
-  g.contract=null;g.net.event(11,j.index);g.fx.chime();g.reward(j.xp,j.title)
-  g.message('Выполнено   •   '+j.title+'   +'+j.xp+' XP',3);g.objective()
+  g.contract=null
+  if(!g.net.active){
+   progress.active=null
+   if(first){
+    const award=(kind,n)=>progress[kind]=Math.min(30,progress[kind]+n)
+    award(['Гонка','Погоня','Доставка','Спринт'].includes(j.kind)?'repair':'aid',1)
+    if(j.id==='finalpost'||cleared()===jobs.length){award('repair',2);award('aid',2)}
+   }
+  }
+  save();displayProgress();g.net.event(11,j.index);g.fx.chime();g.reward(first?j.xp:Math.ceil(j.xp*.2),j.title)
+  const chapter=chapters.find(c=>c.gate===cleared())
+  if(first&&cleared()===jobs.length)g.message('ГОРОД ЗАКРЫТ НА 100% · 30 из 30 · +2 аптечки и +2 ремкомплекта',4.4)
+  else if(first&&j.id==='finalpost')g.message('ФИНАЛ · Последний пакет доставлен. Продолжай исследовать город.',4.4)
+  else if(first&&chapter&&chapter.gate>0)g.message('ОТКРЫТА ГЛАВА '+chapter.name+' · '+j.title,3.8)
+  else g.message((first?'Выполнено':'Повтор завершён')+'   •   '+j.title+'   +'+(first?j.xp:Math.ceil(j.xp*.2))+' XP',3)
+  g.objective();g.save?.()
  }
  w.teamReward=(g,from,index)=>{
   if(!Number.isInteger(index)||!jobs[index]||(teamTime.get(from)??-1e4)+2.5>g.time)return false
@@ -105,7 +161,7 @@ window.contractDistrict=function(w){
   if(!j.started){j.started=true;j.elapsed=0;j.base=g.takedowns;j.vehicle=c?.model;j.life=c?.life;j.won=g.escaped}
   if(j.mode==='pursuit'){
    g.heat=Math.max(g.heat,j.rule)
-   Object.assign(g.pursuit,{lost:0,heat:g.heat,time:0,won:false})
+   Object.assign(g.pursuit??={},{lost:0,heat:g.heat,time:0,won:false})
    g.fx.chime();return
   }
   if(j.mode==='arena'){g.patrol.alert(2);g.patrol.next=.2;return}
@@ -127,7 +183,7 @@ window.contractDistrict=function(w){
   if(j.id==='hunt'){
    if(driver&&!j.started){
     j.started=true;j.won=g.escaped;g.heat=3
-    Object.assign(g.pursuit,{lost:0,heat:3,time:0,won:false});g.fx.chime()
+    Object.assign(g.pursuit??={},{lost:0,heat:3,time:0,won:false});g.fx.chime()
    }
    if(j.started&&g.escaped>j.won)return complete(g,j)
    if(j.started&&!driver)retry(g,j,'Ты вышел из машины')
@@ -183,6 +239,7 @@ window.contractDistrict=function(w){
    if(driving&&!g.car){g.mark=carPoint(g);g.hint='Сядь в любую машину'}
    if(foot&&g.car)g.hint='У цели выйди из машины'
   }
+  if(!j&&g.freeRoam&&!g.pin&&!g.heat){g.mark=null;g.title='Свободный режим';g.hint='Исследуй город или открой журнал заданий'}
   if(g.pin){g.mark=g.pin;g.title=g.pin.name||'Метка на карте';g.hint='Коснись карты для смены цели'}
  }
  w.steps.push((g,dt)=>{
@@ -238,20 +295,46 @@ window.contractDistrict=function(w){
    page(key)
    if(key==='world')by('carCount').textContent=fleet.filter(c=>!c.state&&c.driver==null).length+' / '+fleet.length
    if(key!=='jobs')return
-   const list=by('jobList')
+   const list=by('jobList'),count=cleared()
    list.replaceChildren()
-   list.parentElement.querySelector('h2').textContent='Журнал • '+Object.keys(records).filter(id=>jobs.some(k=>k.id===id)).length+' / '+jobs.length
-   for(let j of jobs){
-    const button=document.createElement('button'),record=records[j.id],active=j.id===g.contract?.id
-    button.className='job'+(active?' activeJob':'')
-    button.innerHTML='<span class="jobKind">'+j.kind+'  /  '+(active?'ЗАНОВО':record?'ПРОЙДЕНО':'+'+j.xp+' XP')+'</span><strong>'+j.title+'</strong><span>'+j.info+'</span>'+(record&&j.time?'<b>Рекорд  '+Number(record.time).toFixed(1)+' с</b>':'')
-    if(!available(j)){
-     button.disabled=true;button.style.opacity='.55'
-     button.querySelector('.jobKind').textContent=j.kind+'  /  ПОСЛЕ '+j.gate+' ЗАДАНИЙ'
-    }else button.onclick=()=>{if(start(g,j.id))ui.resume()}
-    list.appendChild(button)
+   list.parentElement.querySelector('h2').textContent=by('jobProgress')?'Кампания':'Кампания · '+count+' / '+jobs.length+' заданий'
+   function block(title,text){
+    const h=document.createElement('div')
+    h.style.gridColumn='1 / -1';h.style.padding='.52em 0 .22em'
+    const t=document.createElement('strong'),p=document.createElement('p')
+    t.textContent=title;p.textContent=text;h.append(t,p);list.appendChild(h)
+    return h
    }
-   by('story').textContent=g.contract?'Вернуться к сюжету':'Продолжить сюжет'
+   const next=jobs.find(j=>available(j)&&!records[j.id])
+   const status=count===jobs.length?'Город пройден · 30 из 30':records.finalpost?'Финальный рейс завершён':count>=finishGate?'Финальный рейс открыт':'Кампания: свободный выбор заданий'
+   const top=block(status,g.contract?'Активно: '+g.contract.title:next?'Совет: '+next.title:'Задания можно переигрывать; рекорды сохраняются.')
+   const actions=document.createElement('div');actions.className='row'
+   top.appendChild(actions)
+   function action(label,fn,disabled=false,tip=''){
+    const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.title=tip
+    b.onclick=fn;actions.appendChild(b)
+   }
+   if(g.contract)action('Продолжить задание',()=>ui.resume())
+   else if(next)action('Начать '+next.title,()=>{if(start(g,next.id))ui.resume()})
+   action('Свободный режим',()=>{start(g,null,true);ui.resume()})
+   const safe=!g.net.active&&!g.cut&&!g.down&&!g.heat&&!g.flight
+   action('Аптечка ×'+progress.aid,()=>{if(supply(g,'aid'))ui.resume()},!safe||!progress.aid||g.p.hp>=g.maxHealth,'Восстанавливает до 55 здоровья в одиночной игре вне погони')
+   action('Ремкомплект ×'+progress.repair,()=>{if(supply(g,'repair'))ui.resume()},!safe||!progress.repair||!g.car||g.car.life>=100||!w.repairCampaignCar,'Чинит до 45 пунктов машины в одиночной игре вне погони')
+   for(const c of chapters){
+    const chapterJobs=jobs.slice(c.first,c.last),done=chapterJobs.filter(j=>records[j.id]).length
+    block(c.name+' · '+done+' / '+chapterJobs.length,(c.gate>count?'Откроется после '+c.gate+' заданий. ':done===chapterJobs.length?'Глава пройдена. ':'')+c.text)
+    for(const j of chapterJobs){
+     const button=document.createElement('button'),record=records[j.id],active=j.id===g.contract?.id
+     button.className='job'+(active?' activeJob':'')
+     button.innerHTML='<span class="jobKind">'+j.kind+'  /  '+(active?'АКТИВНО':record?'ПОВТОР':'+'+j.xp+' XP')+'</span><strong>'+j.title+'</strong><span>'+j.info+'</span>'+(record?'<b>Пройдено'+(j.time&&Number.isFinite(record.time)?' · '+Number(record.time).toFixed(1)+' с':'')+'</b>':'')
+     if(!available(j)){
+      button.disabled=true;button.style.opacity='.55'
+      button.querySelector('.jobKind').textContent=j.kind+'  /  ПОСЛЕ '+requirement(j)+' ЗАДАНИЙ'
+     }else button.onclick=()=>{if(active||start(g,j.id))ui.resume()}
+     list.appendChild(button)
+    }
+   }
+   by('story').textContent='Основной сюжет'
   }
   by('jobsBtn').onclick=()=>ui.page('jobs')
   by('story').onclick=()=>{start(g,null);ui.resume()}

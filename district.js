@@ -49,39 +49,119 @@ window.SDV = function createDistrict(engine) {
   world.blocks.push(s);if(h>7)blocks.push(s)
   return s
  }
+ // The skyline uses a podium plus an inset shaft, not stacked full-footprint boxes.
  function tower(x,z,w,d,h,type){
-  const n=node(scene,x,0,z),b=new B(n),t=new B(n,'walls'),retail=new B(n,'shops'),sg=new B(n,'boards')
-  const line=[0xffb65d,blue,0xff7965,0xa092ff][type],granite=type%2?0x213040:0x493942
+  const n=node(scene,x,0,z),b=new B(n),fine=new B(n),t=new B(n,'walls'),retail=new B(n,'shops'),sg=new B(n,'boards')
+  const face=[0xa48671,0x768989,0xb49980,0x78898e][type],trim=[0xc0ad8e,0x9ca6a2,0xd4c0a3,0xa3b7b3][type]
+  const color=[0xb7774c,0x61b8c2,0xaf655b,0x87a9ad][type],plinth=[0x55453d,0x3e5356,0x5d5044,0x40525b][type]
+  const corner=type%2?.54:.36, podium=h<19?4.7:5.75, ww=w-1.42,dd=d-1.42
   boxBlock(x,z,w,d,h)
-  b.box(0,2.77,0,w-.11,5.55,d-.11,granite)
-  const floors=Math.max(1,Math.round((h-5.3)/12.6)),fh=(h-5.3)/floors
+  b.rounded(0,podium/2,0,w-.06,podium,d-.06,corner,plinth)
+  b.rounded(0,(h+podium-.1)/2,0,ww,h-podium+.16,dd,corner,face)
+  b.rounded(0,podium+.07,0,w+.14,.37,d+.14,.14,trim)
+  b.rounded(0,h-.09,0,ww+.2,.43,dd+.2,.17,trim)
+  const floors=Math.max(1,Math.round((h-podium)/8.1)),fh=(h-podium)/floors
   for(let side=0;side<4;side++){
-   const yaw=side*PI/2,s=Math.sin(yaw),c=Math.cos(yaw),len=side%2?d:w,r=(side%2?w:d)/2
-   const bays=Math.max(1,Math.round(len/12))
+   const yaw=side*PI/2,s=Math.sin(yaw),c=Math.cos(yaw),podLen=(side%2?d:w)-corner*2,podR=(side%2?w:d)/2
+   const len=(side%2?dd:ww)-corner*2,r=(side%2?ww:dd)/2,bays=Math.max(2,Math.round(len/6.5))
    for(let k=0;k<bays;k++){
-    const u=(k+.5-bays/2)*len/bays,xx=s*r+c*u,zz=c*r-s*u
-    retail.panel(xx,2.52,zz,len/bays-.076,4.82,0xdfebff,yaw,atlas((k+side+type)%4))
-    for(let i=0;i<floors;i++)t.panel(xx,5.3+fh*(i+.5),zz,len/bays,fh,type%2?0xcad3ec:0xffe6dc,yaw,atlas(type))
-    b.box(xx+(len/bays*.49)*c,h*.49,zz-(len/bays*.49)*s,.15,h,.17,granite,yaw)
+    const u=(k+.5-bays/2)*podLen/bays,xx=s*podR+c*u,zz=c*podR-s*u
+    retail.panel(xx,2.4,zz,podLen/bays-.44,podium-.9,0xe4ded0,yaw,atlas((k+side+type)%4))
+    const pv=u-.5*podLen/bays
+    b.box(s*(podR+.05)+c*pv,podium*.48,c*(podR+.05)-s*pv,.23,podium*.94,.22,plinth,yaw)
    }
-   b.box(s*r,4.95,c*r,len+.12,.34,.54,metal,yaw)
-   b.box(s*(r+.3),4.87,c*(r+.3),len,.058,.053,line,yaw,0,0,1)
-   if(side%2===0)sg.panel(s*(r+.34),5.48,c*(r+.34),Math.min(7.5,len*.86),1.26,0xffffff,yaw,atlas((type+side+Math.floor(Math.abs(x)))%9,4,4))
-   if(type===1||type===3)b.box(s*(r+.154)+c*len*.43,h*.53,c*(r+.154)-s*len*.43,.108,h*.9,.14,line,yaw,0,0,1)
+   for(let k=0;k<floors;k++){
+    const y=podium+fh*(k+.5)
+    t.panel(s*r,y,c*r,len,fh-.16,type%2?0xa9d7dd:0xdfccb6,yaw,atlas(type))
+    b.box(s*(r+.09),y+fh*.49,c*(r+.09),len+.18,.115,.26,trim,yaw)
+   }
+   for(let k=1;k<bays;k++){
+    const u=(k/bays-.5)*len
+    fine.box(s*(r+.105)+c*u,(h+podium)*.5,c*(r+.105)-s*u,.124,h-podium,.29,trim,yaw)
+   }
+   if(side%2===0){
+    sg.panel(s*(podR+.23),podium-.12,c*(podR+.23),Math.min(7.5,podLen*.7),.98,0xffffff,yaw,atlas((type+side+Math.floor(Math.abs(x)))%9,4,4))
+    // Shallow angled canopies leave pavement and mission clearances untouched.
+    fine.box(s*(podR+.53),3.64,c*(podR+.53),podLen*.74,.16,1.15,color,yaw,.12)
+    fine.box(s*(podR+1.06),3.58,c*(podR+1.06),podLen*.74,.31,.06,trim,yaw)
+   }
   }
-  b.box(0,h,0,w+.3,.47,d+.3,granite);b.box(w*.12,h+1.6,0,w*.5,3.2,d*.4,metal)
-  b.cyl(0,h+4,0,.087,6.6,metal);b.ball(0,h+7.3,0,.156,.156,.156,red,1,6)
-  b.finish(160);t.finish(174);retail.finish(92);sg.finish(103)
+  if(h>26){
+   b.rounded(0,h+.64,0,ww*.81,1.15,dd*.82,.23,plinth)
+   b.rounded(0,h+1.72,-dd*.06,ww*.65,1.36,dd*.59,.25,trim)
+   if(type%2){
+    b.rounded(0,h+3.06,-dd*.06,ww*.5,1.38,dd*.49,.28,plinth)
+    b.box(0,h+3.81,-dd*.06,ww*.53,.19,dd*.51,color)
+   }
+  }
+  for(const a of [-1,1]){
+   b.rounded(a*w*.24,h+.56,d*.16,1.62,1.05,1.58,.15,metal)
+   b.cyl(a*w*.24,h+1.03,d*.16,.66,.16,plinth,0,0,10)
+  }
+  if(h>26){
+   b.cyl(-w*.1,h+5.25,-d*.13,.09,5.2,metal,0,0,8)
+   b.ball(-w*.1,h+7.82,-d*.13,.14,.14,.14,red,1,6)
+  }
+  b.finish(164);t.finish(174);retail.finish(88);sg.finish(98);fine.finish(78)
+ }
+ // Detail existing story storefronts in their original local space; none of
+ // these cosmetic additions modifies collision, traversal or mission targets.
+ function storefronts(){
+  const sand=0xaf9e85,bronze=0x5b4b42,slate=0x39464d,ivory=0xd4c8ad,palette=[0x936153,0x53787c,0x8e6e55,0x657662,0x8a5560,0x607a8d]
+  for(const f of facades){
+   const b=new B(f.root),walk=new B(f.root,'shadow',7),w=f.w,h=f.height,kind=f.id%6,paint=palette[kind]
+   // Upper masonry, bayed balconies, and inset cornice shadow lines.
+   b.box(0,h+.08,-.028,w-.31,.22,.21,sand)
+   b.box(0,h-.34,.093,w-.29,.155,.25,bronze)
+   if(kind%2===0){
+    for(let k=-1;k<=1;k++){
+     const x=k*w*.29
+     b.box(x,6.35,.043,.19,2.5,.18,sand)
+     b.box(x,7.53,.1,1.69,.13,.23,sand)
+     b.box(x,5.12,.08,1.66,.116,.42,ivory)
+    }
+   }else if(h>20){
+    for(const xx of [-.24,.24]){
+     const x=xx*w,y=9.63
+     b.rounded(x,y,.19,2.14,.18,.58,.07,sand)
+     for(const s of [-1,1])b.box(x+s*.98,y+.43,.39,.07,.87,.07,slate)
+     b.box(x,y+.84,.42,2.01,.066,.073,slate)
+     b.box(x,y+.43,.39,1.9,.27,.078,paint)
+    }
+   }
+   for(const side of [-1,1]){
+    const x=side*w*.25
+    // Selected shades and lightweight shop framing; the original window art
+    // remains inside the trim rather than being hidden under a painted slab.
+    if(kind===1||kind===4||kind===5){
+     b.box(x,3.54,.56,w*.4,.12,1.46,paint,0,.18)
+     b.box(x,3.39,1.29,w*.4,.26,.079,paint)
+     if(kind===4)for(let k=-2;k<=2;k++)
+      b.box(x+k*w*.069,3.56,.588,w*.033,.028,1.4,ivory,0,.18)
+     walk.floor(x,.005,.84,w*.43,1.22)
+    }else{
+     b.box(x,3.31,.08,w*.43,.16,.17,bronze)
+     b.box(x,.57,.09,w*.43,.09,.19,paint)
+    }
+    const xx=x+w*.173*(side<0?-1:1)
+    b.box(xx,1.88,.085,.081,2.72,.121,bronze)
+    b.box(xx-side*.1,1.21,.153,.102,.056,.075,ivory)
+   }
+   b.finish(59)
+   walk.finish(40)
+  }
  }
  function palm(x,z,h=8){
   const p=node(scene,x,0,z),b=new B(p),ao=new B(p,'shadow',7)
   solid(x,z,.55,.55,h,'pole').tree=p
-  b.cyl(0,h/2,0,.21,h,0x675342,0,0,8,0,.106)
+  b.link(V(0,0,0),V(.23,h*.4,-.14),.2,0x7d6852,8,0,.159)
+  b.link(V(.23,h*.4,-.14),V(.18,h*.76,.05),.159,0x886f55,8,0,.125)
+  b.link(V(.18,h*.76,.05),V(.39,h,.29),.125,0x9a7957,8,0,.104)
   for(let k=0;k<11;k++){
    let a=k*2.39,l=2.1+rand()*1.19
-   const color=[0x3f6447,0x406d4f,0x355d42,0x2a553d][k%4]
+   const color=[0x658047,0x638851,0x426e4e,0x4c7849][k%4]
    for(let u=0;u<4;u++){
-    let f=(u+.5)/4,dx=Math.sin(a)*l*f,dz=Math.cos(a)*l*f
+    let f=(u+.5)/4,dx=Math.sin(a)*l*f+.39,dz=Math.cos(a)*l*f+.29
     b.box(dx,h+Math.sin(f*PI)*.62-f*(k%2?1.27:.29),dz,.18+.57*Math.sin(f*PI),.075,l*.3,color,a,-Math.cos(PI*f)*.63+(k%2?.42:.1))
    }
   }
@@ -297,7 +377,7 @@ window.SDV = function createDistrict(engine) {
    for(let i=0;i<Math.ceil(w/100);i++)for(let j=0;j<Math.ceil(d/80);j++){
     const nx=Math.ceil(w/100),nz=Math.ceil(d/80),ww=w/nx,dd=d/nz
     const n=local(x-w/2+ww*(i+.5),z-d/2+dd*(j+.5)),b=new B(n,'slabs',5)
-    b.floor(0,-.013,0,ww,dd,0x687379,0,[0,0,ww/7,dd/7]);b.finish(215)
+    b.floor(0,-.013,0,ww,dd,0x807970,0,[0,0,ww/7,dd/7]);b.finish(215)
    }
   }
   const mainX=[-170,-100,-66,0,48,114,148,218],mainZ=[-210,-86,0,86,210]
@@ -305,7 +385,7 @@ window.SDV = function createDistrict(engine) {
    const ww=vertical?16:length,dd=vertical?length:16
    world.lines.push([x,z,ww,dd])
    const n=local(x,z),r=new B(n,'street',4),p=new B(n,'paint',6)
-   r.floor(0,.001,0,ww,dd,0x374150,0,[0,0,ww/9,dd/9])
+   r.floor(0,.001,0,ww,dd,vertical?0x464745:0x454642,0,[0,0,ww/9,dd/9])
    for(let t=-length/2+3;t<=length/2-3;t+=6){
     if((vertical?mainZ:mainX).some(a=>Math.abs((vertical?z:x)+t-a)<10))continue
     for(let s of [-1,1]){
@@ -342,14 +422,37 @@ window.SDV = function createDistrict(engine) {
   function shed(x,z,w,d,h,c,accent){
    const n=local(x,z),b=new B(n),panels=new B(n,'walls')
    boxBlock(x,z,w,d,h)
-   b.box(0,h/2,0,w,h,d,c)
-   b.box(0,h,0,w+.5,.4,d+.45,metal)
-   b.box(0,h-.95,0,w+.08,.27,d+.08,accent)
+   const terminal=x>170&&Math.abs(z)<150
+   if(terminal){
+    b.rounded(0,h*.39,0,w-.12,h*.78,d-.12,.53,c)
+    b.rounded(0,h*.78,0,w+.48,1.56,d+.48,.67,0x889296)
+    b.rounded(0,h*.9,0,w*.86,1.14,d*.77,.5,0xaab0a6)
+    b.box(w/2+.1,h*.69,0,.14,1.9,d-1.42,0x5c8791)
+    for(let dz=-d/2+1.6;dz<d/2-1.4;dz+=2.38)
+     b.box(w/2+.2,h*.67,dz,.085,2.6,.083,metal)
+    b.box(w/2+.4,h*.39,0,.98,.19,d*.67,accent)
+    b.box(w/2+.19,h*.18,.24,.18,2.97,d*.51,0x455b67)
+   }else{
+    b.box(0,h*.4,0,w,h*.8,d,c)
+    for(let side of [-1,1]){
+     b.box(side*w*.245,h*.897,0,w*.54,.2,d+.49,0x64645b,0,0,-side*.26)
+     b.box(side*w*.52,h*.71,0,.22,.21,d+.54,accent)
+     for(let dx=-w/2+2;dx<w/2;dx+=3.8){
+      b.box(dx,1.68,side*(d/2+.03),2.71,2.9,.13,0x3e4749)
+      for(let y=.46;y<=2.89;y+=.35)b.box(dx,y,side*(d/2+.104),2.64,.059,.042,0x687476)
+     }
+    }
+    b.box(0,h*.94,0,w*.36,.76,d*.93,0x988c75)
+    for(const zz of [-d*.3,d*.3]){
+     b.cyl(w*.23,h*.91,zz,.42,.8,metal,0,0,8)
+     b.cyl(w*.23,h*.91+.45,zz,.55,.22,0x88847b,0,0,8)
+    }
+   }
    for(let dx=-w/2+2;dx<w/2;dx+=3.8)for(const s of [-1,1]){
     panels.panel(dx,h*.65,s*(d/2+.03),3.12,2.08,0xa9bbc9,s===1?0:PI,atlas(1))
     b.box(dx,.68,s*(d/2+.095),2.7,.12,.17,metal)
    }
-   for(let i=-1;i<=1;i++)b.box(i*w*.26,h+.32,0,.27,.39,d-1,accent)
+   if(terminal)for(let i=-1;i<=1;i++)b.box(i*w*.26,h*.96,0,.27,.22,d*.72,accent)
    b.finish(145);panels.finish(105)
   }
   // Depot: two double tracks, idle wagons, workshops and gantries. Keep tracks
@@ -362,7 +465,16 @@ window.SDV = function createDistrict(engine) {
     for(const rail of [-.76,.76])b.box(dx+rail,.039,0,.086,.051,29,0xa2adb1)
     for(let z=-14;z<15;z+=1.3)b.box(dx,.015,z,2.24,.037,.24,0x554539)
     b.box(dx,.63,0,2.76,.26,long,metal)
-    b.box(dx,2.03,0,2.59,2.49,long-.22,dx<0?0xab6142:0x507e8c)
+    b.rounded(dx,1.9,0,2.59,2.24,long-.22,.2,dx<0?0xa35d49:0x607d83)
+    b.rounded(dx,3.07,0,2.57,.38,long-.36,.16,0x79776d)
+    for(const z of [-long*.45,long*.45])for(const offset of [-.57,.57]){
+     b.cyl(dx+offset,.37,z,.33,.15,metal,0,PI/2,8)
+     b.cyl(dx+offset,.37,z+(z<0?1.01:-1.01),.33,.15,metal,0,PI/2,8)
+    }
+    for(const dir of [-1,1]){
+     b.box(dx,1.7,dir*(long*.5-.045),1.52,1.78,.14,0x4c5352)
+     b.box(dx,.9,dir*(long*.5+.02),1.71,.19,.3,0xae9f83)
+    }
     for(let z=-long/2+2;z<long/2-1;z+=3.2)
      f.panel(dx-1.304,2.02,z,3.1,2.46,0xabbeca,-PI/2)
     boxBlock(x+dx,-246,2.76,long,3.31)
@@ -379,7 +491,10 @@ window.SDV = function createDistrict(engine) {
    p.floor(0,.021,0,8,34,0xacb5a2,0,[0,0,1.2,5])
    p.floor(0,.023,0,27,6,0xaeb8a3,0,[0,0,4,1])
    if(x===24){
-    b.cyl(0,.21,0,5.2,.42,0x6e8f91,0,0,32)
+    b.cyl(0,.18,0,5.2,.36,0x7f887d,0,0,28)
+    b.cyl(0,.372,0,5.15,.095,0xacaa96,0,0,28)
+    b.cyl(0,.136,0,5.31,.085,0x9a9b89,0,0,26)
+    b.cyl(0,.77,0,.97,.14,0xb5b3a5,0,0,16)
     b.cyl(0,.438,0,4.82,.033,0x356d83,0,0,32,1)
     b.cyl(0,.56,0,.65,1.11,cream,0,0,16)
     for(let i=0;i<10;i++){
@@ -389,10 +504,20 @@ window.SDV = function createDistrict(engine) {
     solid(x,z,10.36,10.36,.45,'vault')
    }
    for(let dx of [-10.2,10.2])for(let dz of [-9,9]){
-    b.box(dx,.21,dz,3.9,.42,3.1,0x596d62)
-    b.cyl(dx,1.79,dz,.16,3.2,0x694e39)
-    b.ball(dx,3.46,dz,1.58,1.79,1.53,0x446848,0,8)
-    b.box(dx*.68,.48,dz,2.7,.15,.65,0xaf8066)
+    b.rounded(dx,.2,dz,3.9,.4,3.1,.18,0x686b55)
+    b.link(V(dx,.4,dz),V(dx+.14,2.15,dz-.11),.19,0x6a543f,8,0,.13)
+    for(let i=0;i<5;i++){
+     const a=i*TAU/5,ex=dx+Math.sin(a)*1.05,ez=dz+Math.cos(a)*.98
+     b.link(V(dx+.14,1.74,dz-.11),V(ex,2.98,ez),.08,0x745741,6,0,.028)
+     b.ball(ex,3.29+.17*Math.sin(a),ez,1.02,1.14,1.04,[0x658148,0x69894b,0x547b4c][i%3],0,6)
+    }
+    b.ball(dx,4.14,dz,1.19,1.18,1.25,0x758947,0,7)
+    for(let i=0;i<4;i++)b.box(dx*.68,.48,dz+(i-1.5)*.136,2.7,.065,.114,0xaf8066)
+    for(const dd of [-.89,.89]){
+     b.box(dx*.68+dd,.23,dz,.106,.47,.35,metal)
+     b.box(dx*.68+dd,.72,dz+.25,.085,.54,.093,metal)
+    }
+    for(let i=0;i<3;i++)b.box(dx*.68,.68+i*.126,dz+.23,2.7,.087,.052,0xb98a70)
     solid(x+dx,z+dz,3.95,3.15,.42,'vault')
    }
    b.finish(135);p.finish(170)
@@ -403,21 +528,51 @@ window.SDV = function createDistrict(engine) {
    const h=7.8+Math.abs(z%3)*1.3,n=local(x,z),b=new B(n),t=new B(n,'shops')
    const wall=x<-200?0xa57462:0xa59c78
    boxBlock(x,z,24,19,h)
-   b.box(0,h/2,0,24,h,19,wall)
-   for(const dz of [-4.6,4.6])b.box(0,h+1.6,dz,24.8,.4,10.5,0x614550,0,Math.sign(dz)*.34)
+   b.rounded(0,h/2,0,24,h,19,.25,wall)
+   const roof=x<-200?0x774e46:0x576568
+   for(const side of [-1,1]){
+    const dz=side*4.8
+    b.box(0,h+1.52,dz,24.78,.31,10.36,roof,0,side*.305)
+    b.box(0,h+.04,side*9.78,24.78,.16,.27,0xd1b391)
+    for(let xx=-11;xx<=11;xx+=2.2)b.box(xx,h+1.6,dz,.081,.11,10.18,0xb19982,0,side*.305)
+    b.box(0,h-.3,side*9.56,24.3,.24,.31,0xc0ad92)
+    b.box(0,4.19,side*9.63,24.21,.19,.42,0xd0bb9b)
+   }
+   b.cyl(0,h+3.1,0,.16,24.9,roof,0,PI/2,8)
+   for(const xx of [-7.3,7.3]){
+    b.box(xx,h+2.67,-3.15,.65,2.18,.71,0x996c58)
+    b.box(xx,h+3.76,-3.15,.8,.15,.88,0xb8a285)
+   }
    for(const dz of [-9.52,9.52])for(let dx=-9;dx<=9;dx+=6){
-    t.panel(dx,2,dz,5.5,3.6,0xffffff,dz<0?PI:0,atlas(2))
-    b.box(dx,4.12,dz,.18,7.9,.44,0xd7bba2)
-    b.box(dx,5.55,dz,2.24,2.51,.23,0x3c4656)
-    b.box(dx,5.51,dz,2.32,.1,.29,0xb6b8bf)
+    const front=Math.sign(dz),bay=dx+.21,k=front>0?0:PI
+    t.panel(dx,2,dz,5.42,3.45,0xf5dbc2,k,atlas(2))
+    b.box(dx-2.85,2.37,dz,.34,4.75,.48,0xcaad8b)
+    b.box(bay,5.92,dz,2.23,2.57,.2,0x3c4656)
+    b.box(bay,7.23,dz+front*.09,2.43,.17,.28,0xd2c0a3)
+    b.box(bay,4.59,dz+front*.11,2.51,.24,.33,0xc6b296)
+    b.box(bay,6.1,dz+front*.126,.07,2.19,.079,0xb8b4a1)
+    b.box(bay,6.34,dz+front*.126,1.98,.061,.079,0xb8b4a1)
+    if((Math.floor(dx)+z)%2===0){
+     b.box(dx,3.37,dz+front*.36,5.07,.15,1.2,0x865f57,k,.16)
+     b.box(dx,3.27,dz+front*.92,5.04,.26,.055,0xaf8277,k)
+    }
    }
    b.finish(142);t.finish(98)
   }
   const clock=local(-192,-52),clk=new B(clock)
-  clk.box(0,10,0,7.4,20,7.5,0x706067);clk.box(0,20,0,8,.52,8,cream)
+  clk.rounded(0,8,0,7.4,16,7.5,.31,0x90766c)
+  clk.rounded(0,17.1,0,7.38,4,7.46,.38,0x7c6b63)
+  for(const yy of [.3,5.1,9.94,14.95,19.24])clk.rounded(0,yy,0,7.56,.31,7.6,.15,0xc8ae90)
+  clk.loft([[19.46,4.1,4.1],[20.1,3.79,3.79],[23.25,1.16,1.16],[24.1,.42,.42],[24.75,.12,.12]],0x586b6a,8)
+  clk.cyl(0,24.97,0,.064,.63,metal,0,0,8)
+  clk.ball(0,25.25,0,.146,.146,.146,0xc8ad6b,0,6)
   for(let i=0;i<4;i++){
    const a=i*PI/2,x=Math.sin(a)*3.81,z=Math.cos(a)*3.86
-   clk.ring(x,16.9,z,1.48,.13,cream,0,a,24,1)
+   clk.ring(x,16.9,z,1.48,.13,cream,0,a,24,0)
+   for(let p=0;p<12;p++){
+    const angle=p*TAU/12
+    clk.box(x+Math.cos(a)*Math.sin(angle)*1.27,16.9+Math.cos(angle)*1.27,z-Math.sin(a)*Math.sin(angle)*1.27,.064,.15,.079,cream,a,0,-angle)
+   }
    clk.box(x,17.33,z,.079,.88,.08,cream,a,0,0,1)
    clk.box(x,16.9,z,.92,.07,.07,cream,a,0,0,1)
   }
@@ -439,12 +594,14 @@ window.SDV = function createDistrict(engine) {
    b.finish(115);lights.finish(115)
   }
   const towerRoot=local(230,-120),control=new B(towerRoot)
-  control.box(0,9,0,5.4,18,5.4,0x667587);control.box(0,18.55,0,8.35,2.55,8.35,0x243b51)
+  control.rounded(0,8.85,0,5.4,17.7,5.4,.51,0x7c8484)
+  control.loft([[14.7,2.71,2.71],[16.4,3.26,3.26],[17.37,4.18,4.18],[17.66,4.18,4.18]],0x626e70,12)
+  control.rounded(0,18.77,0,8.35,2.55,8.35,.61,0x405e66)
   for(const a of [-1,1]){
    control.box(0,18.73,a*4.2,8.28,1.07,.08,0x598ea1)
    control.box(a*4.2,18.73,0,.08,1.07,8.28,0x598ea1)
   }
-  control.box(0,20.22,0,8.8,.58,8.8,metal);control.link(V(0,20.36,0),V(0,24.5,0),.09,metal)
+  control.rounded(0,20.22,0,8.8,.58,8.8,.25,metal);control.link(V(0,20.36,0),V(0,24.5,0),.09,metal)
   control.ball(0,24.58,0,.19,.19,.19,red,1,7)
   control.finish(208)
   boxBlock(230,-120,5.4,5.4,18)
@@ -500,7 +657,7 @@ window.SDV = function createDistrict(engine) {
   }
  }
  function city(){
-  materials();boulevard();harbor();expansion();movingCars()
+  materials();boulevard();harbor();expansion();storefronts();movingCars()
   const n=node(),b=new B(n)
   for(let r of [2.4,2.57])b.ring(0,.048,0,r,.038,0xffc14c,PI/2,0,44,1)
   for(let s of [-1,1]){

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Обновление · СДВИГ 07</title>
+<style>
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse at 75% 0,#223d54,#09121e 65%);color:white;font:16px/1.5 system-ui}
+main{width:min(27em,84vw)}h1{font:bold italic 3rem/1 system-ui;margin:.25em 0}span,a{color:#ffbc49}small{color:#ace5d7;letter-spacing:.18em}p{color:#cfdeed}button{font:inherit;border:0;border-radius:6px;padding:.7em 1em;background:#ffbc49;font-weight:bold;margin-right:1em}
+</style></head>
+<body><main><small>ЮЖНОЕ КОЛЬЦО / V5</small><h1>СДВИГ <span>07</span></h1>
+<p id="status" role="status">Проверяем версию игры… Сохранения останутся в браузере.</p>
+<div id="fallback" hidden><button onclick="location.reload()">Повторить</button><a href="./">Открыть игру</a></div>
+<noscript>Включи JavaScript для запуска игры.</noscript></main>
+<script>
+const sw=navigator.serviceWorker
+let done=false
+function fail(){
+ if(done)return
+ done=true
+ document.querySelector('#status').textContent='Не удалось подтвердить обновление. Проверь интернет, закрой другие вкладки игры и повтори. Не очищай данные сайта: там сохранён прогресс.'
+ document.querySelector('#fallback').hidden=false
+}
+function check(){
+ if(done||!sw.controller)return
+ const ch=new MessageChannel()
+ ch.port1.onmessage=e=>{
+  ch.port1.close()
+  if(!done&&/^shift07-v5\./.test(e.data)){
+   done=true
+   location.replace('./')
+  }
+ }
+ sw.controller.postMessage('shift07:version',[ch.port2])
+}
+async function upgrade(){
+ if(!sw)return fail()
+ sw.addEventListener('controllerchange',check)
+ check()
+ const reg=await sw.register('./sw.js',{updateViaCache:'none'})
+ check()
+ if(!done&&!reg.installing)await reg.update()
+ check()
+}
+setTimeout(fail,25000)
+upgrade().catch(()=>setTimeout(fail,1200))
+</script></body></html>

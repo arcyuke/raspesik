@@ -13,12 +13,12 @@ const server=http.createServer(async(req,res)=>{
 async function run(){
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
  const url='http://127.0.0.1:'+server.address().port
- const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader',...(process.env.QA_WASM==='1'?['--disable-webgl']:[])]})
  try{
   const page=await browser.newPage({...devices['Pixel 7'],viewport:{width:844,height:390},deviceScaleFactor:1})
   const errors=[];page.on('pageerror',e=>errors.push(String(e)))
   // Observe the actual live simulation without shipping a debug global.
-  await page.route('**/contracts.js',async route=>{
+  await page.route('**/contracts.js*',async route=>{
    const original=await route.fetch(),body=await original.text()
    await route.fulfill({response:original,body:body+'\nconst liveContracts=window.contractDistrict;window.contractDistrict=w=>{liveContracts(w);window.testWorld=w;w.steps.push(g=>{window.testGame=g})};'})
   })
